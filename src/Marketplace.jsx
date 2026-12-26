@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import "./Marketplace.css";
+import { AirportArt, ListingArt, MarketIcon } from "./MarketplaceArt";
 import { airportMeetupAreas } from "./lib/airportLocations";
 import { createMarketplaceListing, loadMarketplaceListings, markMarketplaceListingSold, uploadMarketplaceImages } from "./lib/marketplaceListings";
 import { validateMarketplacePhotoSelection } from "./lib/marketplaceImages";
@@ -25,21 +26,24 @@ export default function Marketplace({ session }){
   const [mine,setMine]=useState([]);
   const [community,setCommunity]=useState([]);
   const [loadError,setLoadError]=useState("");
- useEffect(()=>{if(session&&sessionStorage.getItem("airportPendingAction")==="post-marketplace"){sessionStorage.removeItem("airportPendingAction");setPosting(true)}},[session]);
- useEffect(()=>{let active=true;loadMarketplaceListings().then(rows=>{if(!active)return;setMine(rows.filter(x=>x.mine&&x.status==="active"));setCommunity(rows.filter(x=>!x.mine&&x.status==="active"));setLoadError("")}).catch(err=>{if(active)setLoadError(err.message||"Unable to load community listings.")});return()=>{active=false}},[session]);
- function startPosting(){if(session){setPosting(true);return}sessionStorage.setItem("airportAuthReturnTo","/marketplace");sessionStorage.setItem("airportPendingAction","post-marketplace");window.location.assign("/register")}
   const [category,setCategory]=useState("All");
   const [query,setQuery]=useState("");
+  const [sort,setSort]=useState("recent");
+  const [myOnly,setMyOnly]=useState(false);
   const [posting,setPosting]=useState(false);
   const [selected,setSelected]=useState(null);
   const [photos,setPhotos]=useState([]);
   const [publishing,setPublishing]=useState(false);
 
+ useEffect(()=>{if(session&&sessionStorage.getItem("airportPendingAction")==="post-marketplace"){sessionStorage.removeItem("airportPendingAction");const timer=setTimeout(()=>setPosting(true),0);return()=>clearTimeout(timer)}},[session]);
+ useEffect(()=>{let active=true;loadMarketplaceListings().then(rows=>{if(!active)return;setMine(rows.filter(x=>x.mine&&x.status==="active"));setCommunity(rows.filter(x=>!x.mine&&x.status==="active"));setLoadError("")}).catch(err=>{if(active)setLoadError(err.message||"Unable to load community listings.")});return()=>{active=false}},[session]);
+ function startPosting(){if(session){setPosting(true);return}sessionStorage.setItem("airportAuthReturnTo","/marketplace");sessionStorage.setItem("airportPendingAction","post-marketplace");window.location.assign("/register")}
+
   const listings=useMemo(()=>[...mine,...community,...seedListings].filter(item=>{
     const categoryMatch=category==="All" || item.category===category || (category==="For Sale" && !["Free","Wanted"].includes(item.category));
     const q=query.trim().toLowerCase();
-    return categoryMatch && (!q || [item.title,item.category,item.area,item.description].join(" ").toLowerCase().includes(q));
-  }),[mine,community,category,query]);
+    return (!myOnly || item.mine) && categoryMatch && (!q || [item.title,item.category,item.area,item.description].join(" ").toLowerCase().includes(q));
+  }).sort((a,b)=>sort==="low"?(a.price??Infinity)-(b.price??Infinity):sort==="high"?(b.price??-1)-(a.price??-1):0),[mine,community,category,query,sort,myOnly]);
 
   async function submitListing(e){
     e.preventDefault();
@@ -89,7 +93,47 @@ export default function Marketplace({ session }){
 
   if(posting) return <main className="page market-page"><button className="market-back" onClick={()=>setPosting(false)}>← Back to Marketplace</button><form className="market-form" onSubmit={submitListing}><span className="eyebrow">POST AN ITEM</span><h1>Create a classified listing.</h1><p>Keep exchanges simple. Choose an airport meetup point instead of sharing a home address.</p><label>Listing title<input name="title" required maxLength="90" placeholder="What are you selling or looking for?" /></label><div className="market-two"><label>Category<select name="category" required defaultValue="For Sale">{categories.filter(x=>x!=="All").map(x=><option key={x}>{x}</option>)}</select></label><label>Listing type<select name="priceType" defaultValue="price"><option value="price">Priced item</option><option value="free">Free</option><option value="wanted">Wanted</option></select></label></div><label>Price<input name="price" type="number" min="0" step="1" placeholder="0" /></label><label>Description<textarea name="description" rows="5" required maxLength="700" placeholder="Condition, size, useful details, and when you can meet." /></label><label>Preferred airport meetup<select name="area" required defaultValue="Domestic Terminal">{meetupAreas.map(x=><option key={x}>{x}</option>)}</select></label><label>Photos (optional, up to 4)<input type="file" accept="image/*" multiple onChange={e=>{try{setPhotos(validateMarketplacePhotoSelection(e.target.files))}catch(err){e.target.value="";setPhotos([]);alert(err.message)}}} /><small className="market-photo-help">{photos.length?`${photos.length} photo${photos.length===1?"":"s"} selected. Photos will be resized and compressed before upload.`:"Large phone photos are automatically resized and compressed before upload."}</small></label><div className="market-safety"><strong>🔒 Keep personal details private.</strong><span>Do not post a home address, phone number, badge number, or other sensitive information.</span></div><button className="continue-button" type="submit" disabled={publishing}>{publishing?"Compressing & publishing…":"Publish Listing →"}</button></form></main>;
 
-  if(selected) return <main className="page market-page"><button className="market-back" onClick={()=>setSelected(null)}>← Back to Marketplace</button><section className="market-detail"><div className="market-detail-image">{selected.images?.length?<img src={selected.images[0].url} alt={selected.title} />:selected.icon}</div><div><span className="market-category">{selected.category}</span><h1>{selected.title}</h1><div className="market-price">{selected.price===0?"FREE":selected.price==null?"WANTED":`$${selected.price}`}</div><p>{selected.description}</p><div className="market-meta"><span>👤 {selected.seller}</span><span>📍 {selected.area}</span><span>🕒 {selected.age}</span></div><div className="market-meetup"><strong>Airport meetup preferred</strong><p>Arrange the exact time and public meetup point through the platform. Home addresses do not need to be exchanged.</p></div>{selected.mine?<button className="secondary-button" onClick={()=>markSold(selected.id)}>Mark Sold / Remove</button>:<button className="continue-button" onClick={()=>messageSeller(selected)}>Message Seller →</button>}</div></section></main>;
+  if(selected) return <main className="page market-page"><button className="market-back" onClick={()=>setSelected(null)}>← Back to Marketplace</button><section className="market-detail"><div className="market-detail-image">{selected.images?.length?<img src={selected.images[0].url} alt={selected.title} />:<ListingArt item={selected} />}</div><div><span className="market-category">{selected.category}</span><h1>{selected.title}</h1><div className="market-price">{selected.price===0?"FREE":selected.price==null?"WANTED":`$${selected.price}`}</div><p>{selected.description}</p><div className="market-meta"><span>👤 {selected.seller}</span><span>📍 {selected.area}</span><span>🕒 {selected.age}</span></div><div className="market-meetup"><strong>Airport meetup preferred</strong><p>Arrange the exact time and public meetup point through the platform. Home addresses do not need to be exchanged.</p></div>{selected.mine?<button className="secondary-button" onClick={()=>markSold(selected.id)}>Mark Sold / Remove</button>:<button className="continue-button" onClick={()=>messageSeller(selected)}>Message Seller →</button>}</div></section></main>;
 
-  return <main className="page market-page"><section className="market-hero"><div><span className="eyebrow">MARKETPLACE / CLASSIFIEDS</span><h1>Buy, sell and exchange with the airport community.</h1><p>Local listings designed around airport schedules and convenient employee meetup points.</p></div><button className="primary-button" onClick={startPosting}>＋ Post an Item</button></section><div className="market-search"><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search listings, categories or meetup areas…" /></div><div className="market-categories">{categories.map(x=><button key={x} className={category===x?"active":""} onClick={()=>setCategory(x)}>{x}</button>)}</div>{mine.length>0&&<div className="market-mine"><strong>My Listings</strong><span>{mine.length} active</span></div>}{loadError&&<div className="market-empty">Community listings are temporarily unavailable. Demo listings are still shown.</div>}<div className="market-grid">{listings.map(item=>{const hasPhoto=Boolean(item.images?.length);const price=item.price===0?"FREE":item.price==null?"WANTED":`$${item.price}`;return <button className={`listing-card${hasPhoto?" listing-card--photo":""}`} key={item.id} onClick={()=>setSelected(item)}><div className="listing-image">{hasPhoto?<><img src={item.images[0].url} alt={item.title} /><div className="listing-overlay"><span className="market-category">{item.category}</span><h2>{item.title}</h2>{item.description&&<p>{item.description}</p>}<div className="listing-overlay-footer"><strong>{price}</strong><span>📍 {item.area}</span></div></div></>:item.icon}</div>{!hasPhoto&&<div className="listing-body"><span className="market-category">{item.category}</span><h2>{item.title}</h2><strong className="listing-price">{price}</strong><div className="listing-meta"><span>📍 {item.area}</span><span>{item.seller} · {item.age}</span></div></div>}</button>})}</div>{!listings.length&&<div className="market-empty">No listings match this search yet.</div>}<div className="market-trust"><strong>Safer airport-community exchanges</strong><span>Use public meetup locations, keep early conversations in-platform, and report suspicious listings.</span></div></main>;
+  return <main className="page market-page market-browse">
+    <section className="market-hero">
+      <div className="market-hero-copy">
+        <span className="market-kicker"><span/> AIRPORT COMMUNITY</span>
+        <h1>Marketplace</h1>
+        <p>Discover items from fellow airport employees. Arrange a convenient public meetup around your shift.</p>
+      </div>
+      <AirportArt />
+      <button className="market-post" onClick={startPosting}><MarketIcon name="plus" size={19}/> Post a listing</button>
+    </section>
+    <div className="market-search"><MarketIcon name="search" size={21}/><input aria-label="Search marketplace" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search items or meetup locations" /></div>
+    <div className="market-section-label"><MarketIcon name="grid" size={17}/> Browse categories</div>
+    <div className="market-categories" aria-label="Listing categories">{categories.map(x=><button key={x} aria-pressed={category===x} className={category===x?"active":""} onClick={()=>setCategory(x)}>{x}</button>)}</div>
+    <div className="market-results-bar">
+      <div><h2>{myOnly?"My listings":"Explore listings"}</h2><span>{listings.length} {listings.length===1?"listing":"listings"}</span></div>
+      <div className="market-result-controls">
+        {session&&<button className={"market-mine-toggle"+(myOnly?" selected":"")} aria-pressed={myOnly} onClick={()=>setMyOnly(!myOnly)}>My listings</button>}
+        <label className="market-sort">Sort
+          <select value={sort} onChange={e=>setSort(e.target.value)}><option value="recent">Default order</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option></select>
+        </label>
+      </div>
+    </div>
+    {loadError&&<div className="market-empty">Community listings are temporarily unavailable. Sample listings are shown below.</div>}
+    <div className="market-grid">{listings.map(item=>{
+      const hasPhoto=Boolean(item.images?.length);
+      const price=item.price===0?"Free":item.price==null?"Wanted":`$${item.price}`;
+      return <button className="listing-card" key={item.id} onClick={()=>setSelected(item)}>
+        <div className="listing-image">{hasPhoto?<img src={item.images[0].url} alt=""/>:<ListingArt item={item}/>}
+          <span className="listing-type">{item.price===0?"Free":item.price==null?"Wanted":item.category}</span>
+        </div>
+        <div className="listing-body">
+          <strong className="listing-price">{price}</strong>
+          <h2>{item.title}</h2>
+          <div className="listing-location"><MarketIcon name="pin" size={15}/><span>{item.area}</span></div>
+          <div className="listing-seller"><span className="seller-initial">{(item.seller||"A").charAt(0).toUpperCase()}</span><span>{item.seller}</span><span className="listing-age">{item.age}</span></div>
+        </div>
+      </button>;
+    })}</div>
+    {!listings.length&&<div className="market-empty">No listings match your search yet.</div>}
+    <div className="market-trust"><MarketIcon name="shield" size={22}/><div><strong>Meet safely</strong><span>Use public meetup locations and keep early conversations in the platform.</span></div></div>
+  </main>;
 }
