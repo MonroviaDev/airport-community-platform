@@ -631,6 +631,7 @@ export function findSyntheticMatches(criteria, viewerRole = "either", limit = 18
   if (!modeledViewer) return [];
 
   const requestedDays = new Set(criteria.days || []);
+  const returns = new Set(criteria.returnDays || criteria.days || []);
   const requestedOrigin = viewerOrigin(criteria, modeledViewer);
   const destination = airportDestinations[criteria.destination];
 
@@ -641,8 +642,11 @@ export function findSyntheticMatches(criteria, viewerRole = "either", limit = 18
       const commonDays = candidate.work_days
         .split("|")
         .filter((day) => requestedDays.has(day));
-      const startDistance = timeDistance(candidate.shift_start_time, criteria.shiftStart);
-      const endDistance = timeDistance(candidate.shift_end_time, criteria.shiftEnd);
+      const returning = candidate.work_days.split("|").filter(day=>returns.has(day))
+      const work = criteria.direction!=="home"
+      const home = criteria.direction!=="work"
+      const startDistance = work?timeDistance(candidate.shift_start_time, criteria.shiftStart):0;
+      const endDistance = home?timeDistance(candidate.shift_end_time, criteria.returnDays&&criteria.returnTime||criteria.shiftEnd):0;
       const sameDestination = candidate.airport_destination === criteria.destination;
       const candidateOrigin = syntheticOrigin(candidate);
       const originDistance = haversineMiles(requestedOrigin, candidateOrigin);
@@ -656,7 +660,7 @@ export function findSyntheticMatches(criteria, viewerRole = "either", limit = 18
       const detourMinutes = route.modeledDetourMinutes;
 
       if (!rolesAreCompatible(viewerRole, candidateRole)) return null;
-      if (!sameDestination || commonDays.length < 2) return null;
+      if (!sameDestination || (work && commonDays.length < Math.min(2,requestedDays.size)) || (home && returning.length < Math.min(2,returns.size))) return null;
       if (startDistance > 90 || endDistance > 90) return null;
       if (originDistance === null || originDistance > 18) return null;
 
@@ -676,7 +680,7 @@ export function findSyntheticMatches(criteria, viewerRole = "either", limit = 18
           routeScore +
           timeScore(startDistance, 18) +
           timeScore(endDistance, 14) +
-          Math.min(commonDays.length * 4, 18) +
+          Math.min((home&&work?Math.min(commonDays.length,returning.length):work?commonDays.length:returning.length)*4,18) +
           (candidate.shift_family === modeledViewer.shift_family ? 4 : 0) +
           (syntheticNumber(candidate) % 4)
       );
@@ -687,7 +691,10 @@ export function findSyntheticMatches(criteria, viewerRole = "either", limit = 18
         ...identity,
         role: candidateRole,
         score,
-        commonDays,
+        commonDays: work?commonDays:returning,
+        direction: work?home?"Round trip":"To work":"Home",
+        area: candidate.home_county,
+        compatibility: [work&&("Starts within "+startDistance+" min"),home&&("Ends within "+endDistance+" min on shifts starting "+displayDays(returning))].filter(Boolean).join(" · "),
         originDistanceMiles: Number(originDistance.toFixed(1)),
         pickupDetourMinutes: detourMinutes,
         routeDriverOrigin: route.driverOrigin,

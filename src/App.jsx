@@ -4,6 +4,7 @@ import {
   Route,
   Link,
   useNavigate,
+  useLocation,
   useParams,
 } from "react-router-dom";
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -13,7 +14,7 @@ import Marketplace from "./Marketplace";
 import Jobs from "./Jobs";
 import Housing from "./Housing";
 import Childcare from "./Childcare";
-import CommunityResources from "./CommunityResources";
+
 import Conversation from "./components/Conversation";
 import MessagesInbox from "./components/MessagesInbox";
 import {
@@ -30,10 +31,9 @@ import {
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { loadMyMemberProfile, saveMyMemberProfile } from "./lib/memberProfiles";
 import { loadUnreadMessageCount } from "./lib/communityMessaging";
-import {
-  createPrivateOriginZone,
-  loadStreetSuggestions,
-} from "./lib/privateOrigins";
+import Guide from "./Guide";
+import {Home,Dashboard} from "./Gateway";
+import "./Gateway.css";
 import {
   closeMyTransportationInterest,
   loadMyTransportationInterest,
@@ -60,6 +60,7 @@ function readSessionObject(key) {
 }
 
 function Header({ session }) {
+ const {pathname}=useLocation();
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -71,7 +72,6 @@ function Header({ session }) {
 
   useEffect(() => {
     if (!session) {
-      setUnreadMessages(0);
       return undefined;
     }
 
@@ -115,6 +115,7 @@ function Header({ session }) {
   return (
     <>
     {mobileMenuOpen && <button className="mobile-menu-backdrop" type="button" aria-label="Close navigation menu" onClick={() => setMobileMenuOpen(false)} />}
+    {/^\/(find-a-ride|transportation-preview|request-ride|message-tasha|request-sent|offer-a-ride|rider-preview|driver-register|driver-profile|potential-riders|rider|offer-ride|message-angela|offer-sent)(\/|$)/.test(pathname)&&<div className="gwWarning">Demo only · fictional rides and simulated requests</div>}
     <header>
       <Link className="brand" to="/" onClick={() => setMobileMenuOpen(false)}>
         <img className="brand-wordmark" src={gatewayWordmark} alt="Gateway" />
@@ -173,113 +174,13 @@ function Header({ session }) {
   );
 }
 
-function Home() {
-  return (
-    <main className="gateway-home">
-      <section className="help-hero">
-        <div className="help-hero-copy">
-          <span className="eyebrow">WELCOME TO GATEWAY</span>
-          <h1>How can we help you today?</h1>
-          <p>
-            Find practical help, useful opportunities and trusted connections
-            across the airport community.
-          </p>
-        </div>
-        <div className="community-note" aria-label="Gateway community statement">
-          <span className="community-note-icon" aria-hidden="true">✦</span>
-          <div>
-            <strong>Built around airport life</strong>
-            <p>One place for the people, schedules and everyday needs that keep the airport moving.</p>
-          </div>
-        </div>
-      </section>
-
-      <section className="help-section" aria-labelledby="help-options-heading">
-        <div className="section-heading">
-          <span className="eyebrow">CHOOSE WHAT YOU NEED</span>
-          <h2 id="help-options-heading">Where would you like to start?</h2>
-        </div>
-
-        <div className="help-grid">
-          <FeatureCard
-            icon="🚐"
-            title="Get to or from work"
-            text="Compare transit, carpools, vanpools and shared rides built around your shift."
-            link="/transportation"
-            active
-            featured
-          />
-
-          <FeatureCard
-            icon="🛍️"
-            title="Buy or sell something"
-            text="Browse and post listings within the airport community."
-            link="/marketplace"
-          />
-
-          <FeatureCard
-            icon="💼"
-            title="Find a job"
-            text="Explore airport and nearby employment opportunities."
-            link="/jobs"
-          />
-
-          <FeatureCard
-            icon="🏠"
-            title="Find housing"
-            text="Explore rooms, rentals and potential roommates."
-            link="/housing"
-          />
-
-          <FeatureCard
-            icon="👶"
-            title="Find childcare"
-            text="Find care resources that understand nontraditional airport schedules."
-            link="/childcare"
-          />
-
-          <FeatureCard
-            icon="🤝"
-            title="Get community help"
-            text="Find useful services, programs and local resources."
-            link="/community"
-          />
-        </div>
-
-        <div className="home-footer-prompt">
-          <div>
-            <span className="eyebrow">STAY CONNECTED</span>
-            <h2>Your community goes beyond the terminal.</h2>
-          </div>
-          <Link className="secondary-button" to="/register">Join Gateway</Link>
-        </div>
-      </section>
-    </main>
-  );
-}
-
-function FeatureCard({ icon, title, text, link, active, featured }) {
-  return (
-    <Link className={featured ? "feature-card featured" : "feature-card"} to={link}>
-      <div className="feature-icon">{icon}</div>
-
-      {active && <span className="available">AVAILABLE NOW</span>}
-
-      <h3>{title}</h3>
-      <p>{text}</p>
-
-      <span className="learn-more">
-        {active ? "Explore my options" : "Open this section"}
-      </span>
-    </Link>
-  );
-}
 
 function Transportation() {
   return (
     <main className="page">
       <span className="eyebrow">TRANSPORTATION</span>
       <h1>How can we help with your commute?</h1>
+<Link className="gwBtn" to="/plan-my-commute?assistant">Gateway Commute Assistant</Link>
 
       <p className="page-intro">
         Explore transportation options built around where you start, where you
@@ -308,7 +209,7 @@ function Transportation() {
           <span>Find ride matches →</span>
         </Link>
 
-        <Link className="transport-card" to="/plan-my-commute">
+        <Link className="transport-card" to="/plan-my-commute?mode=2">
           <span className="transport-icon">🚘</span>
           <h2>I Can Give a Ride</h2>
           <p>
@@ -355,49 +256,14 @@ function Transportation() {
 
 function PlanMyCommute() {
   const navigate = useNavigate();
-  const [demoId, setDemoId] = useState("");
-  const [showSamples, setShowSamples] = useState(false);
+  const [demoId, setDemoId] = useState(demoProfiles[0].id);
+  const [showSamples, setShowSamples] = useState(true);
   const [planError, setPlanError] = useState("");
-  const [planning, setPlanning] = useState(false);
-  const [originZip, setOriginZip] = useState("");
-  const [streetNumber, setStreetNumber] = useState("");
-  const [streetName, setStreetName] = useState("");
-  const [streetSuggestions, setStreetSuggestions] = useState([]);
-  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
-  const [suggestionError, setSuggestionError] = useState("");
+
   const selectedDemo = commuteMembers.find(
     (member) => member.synthetic_id === demoId
   );
 
-  useEffect(() => {
-    if (demoId || !/^\d{5}$/.test(originZip) || streetName.trim().length < 3) {
-      return undefined;
-    }
-
-    const controller = new AbortController();
-    const timeout = window.setTimeout(async () => {
-      try {
-        const suggestions = await loadStreetSuggestions(
-          originZip,
-          streetName,
-          controller.signal
-        );
-        setStreetSuggestions(suggestions);
-        setSuggestionsOpen(true);
-        setSuggestionError("");
-      } catch (error) {
-        if (error.name !== "AbortError") {
-          setStreetSuggestions([]);
-          setSuggestionError(error.message);
-        }
-      }
-    }, 220);
-
-    return () => {
-      window.clearTimeout(timeout);
-      controller.abort();
-    };
-  }, [demoId, originZip, streetName]);
 
   async function plan(event) {
     event.preventDefault();
@@ -417,27 +283,7 @@ function PlanMyCommute() {
       return;
     }
 
-    if (!demoId) {
-      setPlanning(true);
-      try {
-        const privateOrigin = await createPrivateOriginZone({
-          streetNumber: form.get("streetNumber"),
-          streetName: form.get("streetName"),
-          zip: form.get("originZip"),
-        });
-        if (!privateOrigin.matchedZip) {
-          throw new Error(
-            "We located that starting point but could not confirm its ZIP code. Try a complete street address."
-          );
-        }
-        criteria.originZone = privateOrigin.originZone;
-        criteria.homeZip = privateOrigin.matchedZip;
-      } catch (originError) {
-        setPlanError(originError.message);
-        setPlanning(false);
-        return;
-      }
-    }
+
 
     const member = findMember(criteria);
 
@@ -467,124 +313,6 @@ function PlanMyCommute() {
 
       <div className="planner-layout">
         <form className="flow-card commute-form" key={demoId} onSubmit={plan}>
-          {!demoId && (
-            <>
-              <div className="location-privacy private-origin-note">
-                <strong>🔒 Your address is private.</strong>
-                <p>
-                  We use it once to create an approximate commute area. Your
-                  actual address is never saved or shared with other users.
-                </p>
-              </div>
-
-              <fieldset className="origin-address-fields">
-                <legend>Private commute starting point</legend>
-                <p className="field-help">
-                  Enter your ZIP first, then begin typing the Census street name.
-                </p>
-
-                <div className="origin-address-grid">
-                  <label>
-                    ZIP code
-                    <input
-                      name="originZip"
-                      inputMode="numeric"
-                      autoComplete="postal-code"
-                      pattern="[0-9]{5}"
-                      maxLength="5"
-                      placeholder="30253"
-                      value={originZip}
-                      onChange={(event) => {
-                        setOriginZip(event.target.value.replace(/\D/g, "").slice(0, 5));
-                        setStreetSuggestions([]);
-                        setSuggestionError("");
-                      }}
-                      required
-                    />
-                  </label>
-
-                  <label>
-                    House or building number
-                    <input
-                      name="streetNumber"
-                      inputMode="text"
-                      autoComplete="address-line1"
-                      maxLength="15"
-                      placeholder="123"
-                      value={streetNumber}
-                      onChange={(event) => setStreetNumber(event.target.value)}
-                      required
-                    />
-                  </label>
-                </div>
-
-                <label className="street-name-field">
-                  Street name
-                  <input
-                    name="streetName"
-                    autoComplete="off"
-                    maxLength="120"
-                    placeholder={
-                      /^\d{5}$/.test(originZip)
-                        ? "Begin typing the street name"
-                        : "Enter ZIP code first"
-                    }
-                    value={streetName}
-                    onChange={(event) => {
-                      setStreetName(event.target.value);
-                      setStreetSuggestions([]);
-                      setSuggestionError("");
-                    }}
-                    onFocus={() => setSuggestionsOpen(true)}
-                    onBlur={() => {
-                      window.setTimeout(() => setSuggestionsOpen(false), 120);
-                    }}
-                    role="combobox"
-                    aria-autocomplete="list"
-                    aria-expanded={suggestionsOpen && streetSuggestions.length > 0}
-                    aria-controls="street-suggestion-list"
-                    disabled={!/^\d{5}$/.test(originZip)}
-                    required
-                  />
-
-                  {suggestionsOpen && streetSuggestions.length > 0 && (
-                    <div
-                      className="street-suggestions"
-                      id="street-suggestion-list"
-                      role="listbox"
-                    >
-                      {streetSuggestions.map((suggestion) => (
-                        <button
-                          key={suggestion}
-                          type="button"
-                          role="option"
-                          aria-selected={streetName === suggestion}
-                          onMouseDown={(event) => event.preventDefault()}
-                          onClick={() => {
-                            setStreetName(suggestion);
-                            setStreetSuggestions([]);
-                            setSuggestionsOpen(false);
-                          }}
-                        >
-                          {suggestion}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  {suggestionError && (
-                    <small className="field-help field-error">{suggestionError}</small>
-                  )}
-                </label>
-              </fieldset>
-
-              <p className="origin-processing-note">
-                Census converts the completed address to coordinates. Airport
-                Community rounds those coordinates to an approximately
-                0.7-mile area and immediately discards the address.
-              </p>
-            </>
-          )}
 
           <div className="form-row">
             {demoId && (
@@ -670,9 +398,7 @@ function PlanMyCommute() {
             </div>
           )}
 
-          <button className="continue-button" type="submit" disabled={planning}>
-            {planning ? "Creating Private Match Zone…" : "Compare My Commute Options →"}
-          </button>
+<button className="continue-button">Compare sample commute</button>
 
           <div className="sample-commute">
             <button
@@ -694,7 +420,7 @@ function PlanMyCommute() {
                     value={demoId}
                     onChange={(event) => setDemoId(event.target.value)}
                   >
-                    <option value="">Select a demo commute</option>
+
                     {demoProfiles.map((profile) => (
                       <option key={profile.id} value={profile.id}>
                         {profile.label}
@@ -785,7 +511,7 @@ function CommuteResults() {
 
       <div className="commute-results-heading">
         <div>
-          <span className="eyebrow">YOUR COMMUTE PLAN</span>
+          <span className="eyebrow">MODELED SAMPLE · VERIFY BEFORE TRAVEL</span><p>Based on {member.airport_destination}, {displayDays(member.work_days)}, {member.shift_start_time} to {member.shift_end_time}. Your actual schedule may differ.</p>
           <h1>{plannedCommute.homeZip} to {plannedCommute.destination}</h1>
           <p>
             {displayDays(plannedCommute.days)} · {displayTime(plannedCommute.shiftStart)}–{displayTime(plannedCommute.shiftEnd)}
@@ -980,12 +706,12 @@ function SkipBusPlanner({ session, authReady }) {
     criteria.homeZip &&
     criteria.originZone?.latitude != null &&
     criteria.originZone?.longitude != null;
-  const [stationNodeCode, setStationNodeCode] = useState("");
+  const [stationNodeCode, setStationNodeCode] = useState(criteria.transfer || criteria.station || "");
   const [stationArrivalTime, setStationArrivalTime] = useState("");
   const [arrivalFlexMinutes, setArrivalFlexMinutes] = useState("15");
-  const [workDays, setWorkDays] = useState(criteria.days || []);
+  const [workDays, setWorkDays] = useState(criteria.returnDays || criteria.days || []);
   const [lastMileMode, setLastMileMode] = useState("either");
-  const [rideRole, setRideRole] = useState("rider");
+  const [rideRole, setRideRole] = useState(criteria.role || "rider");
   const [seatsAvailable, setSeatsAvailable] = useState("2");
   const [maxWaitMinutes, setMaxWaitMinutes] = useState("15");
   const [loadingSaved, setLoadingSaved] = useState(true);
@@ -1004,12 +730,13 @@ function SkipBusPlanner({ session, authReady }) {
     loadMyStationRideRequest()
       .then((request) => {
         if (!active || !request) return;
-        setStationNodeCode(request.station_node_code);
+        setStationNodeCode(criteria.transfer || criteria.station || request.station_node_code);
         setStationArrivalTime(request.station_arrival_time?.slice(0, 5) || "");
         setArrivalFlexMinutes(String(request.arrival_flex_minutes));
-        setWorkDays(request.work_days || []);
+
+        if(!criteria.intent && !criteria.role) setWorkDays(request.work_days || []);
         setLastMileMode(request.last_mile_mode);
-        setRideRole(request.ride_role);
+        setRideRole(criteria.role || request.ride_role);
         setSeatsAvailable(String(request.seats_available || 2));
         setMaxWaitMinutes(String(request.max_wait_minutes));
       })
@@ -1023,7 +750,7 @@ function SkipBusPlanner({ session, authReady }) {
     return () => {
       active = false;
     };
-  }, [session, hasPrivateOrigin]);
+  }, [session, hasPrivateOrigin, criteria.station, criteria.transfer, criteria.role, criteria.intent]);
 
   function changeLastMileMode(value) {
     setLastMileMode(value);
@@ -1504,7 +1231,7 @@ function StationRideMatchCard({ match }) {
         </div>
 
         <div className="score-row">
-          <strong>{match.score}% STATION-RIDE FIT</strong>
+          <strong>Demo · {match.score}% STATION-RIDE FIT</strong>
         </div>
 
         <div className="commute-status station-connection-status">
@@ -1591,6 +1318,7 @@ function StationRideMatches() {
         </span>
       </div>
 
+      <div className="gwRow"><Link className="gwBtn" to="/plan-my-commute?edit">Edit schedule</Link><Link to="/transportation-interest">Save interest</Link><Link to="/commute-results">See transit</Link></div>
       <div className="match-list">
         {matches.map((match) => (
           <StationRideMatchCard key={match.id} match={match} />
@@ -1670,7 +1398,7 @@ function StationRideMatchProfile() {
           <div className="direction-match excellent">
             <div className="direction-match-header">
               <span>🚆 STATION-RIDE FIT</span>
-              <strong>{match.score}%</strong>
+              <strong>Demo · {match.score}%</strong>
             </div>
             <h3>{stationConnectionLabel(match)}</h3>
             <ul>
@@ -2019,9 +1747,10 @@ function TransportationInterest({ session, authReady }) {
 }
 
 function InterestChoice({ name, value, icon, title, text }) {
+ const plan=readSessionObject("airportCommutePlan").criteria;
   return (
     <label className="interest-choice">
-      <input type="radio" name={name} value={value} required />
+      <input type="radio" name={name} value={value} defaultChecked={name==="rideRole"?plan?.role===value:name==="sharedMode"&&plan?.intent===5&&value==="vanpool"} required />
       <span className="interest-choice-content">
         <b className="interest-choice-icon">{icon}</b>
         <strong>{title}</strong>
@@ -2912,7 +2641,7 @@ function Account({ session, authReady, onSignOut }) {
     <main className="page flow-page">
       <div className="flow-card auth-flow-card">
         <span className="eyebrow">MY ACCOUNT</span>
-        <h1>Your secure account</h1>
+        <h1>Your secure account</h1><Dashboard key={session.user.id}/>
         <div className="account-detail">
           <small>EMAIL</small>
           <strong>{session.user.email}</strong>
@@ -3196,6 +2925,7 @@ function RideMatches() {
         </select>
       </label>
 
+      <div className="gwRow"><Link className="gwBtn" to="/plan-my-commute?edit">Edit schedule</Link><Link to="/transportation-interest">Save interest</Link><Link to="/commute-results">See transit</Link></div>
       <div className="match-list">
         {matches.map((match) => (
           <MatchCard key={match.id} match={match} />
@@ -3238,7 +2968,7 @@ function MatchCard({ match }) {
         </div>
 
         <div className="score-row">
-          <strong>{match.score}% COMMUTE FIT</strong>
+          <strong>Demo · {match.score}% COMMUTE FIT</strong>
         </div>
 
         <div className="commute-status">
@@ -3251,7 +2981,9 @@ function MatchCard({ match }) {
         </div>
 
         <div className="match-facts">
-          <span>📍 {proximity}</span>
+          <span>{match.area} · {match.direction} · {proximity}</span>
+          <span>{match.compatibility}</span>
+          {match.pickupDetourMinutes!=null&&<span>Estimated pickup detour {match.pickupDetourMinutes} min</span>}
           <span>🗺️ Road-route preview available</span>
           <span>✈️ {match.airportDestination}</span>
           <span>🕒 {displayTime(match.shiftStart)}–{displayTime(match.shiftEnd)}</span>
@@ -3327,7 +3059,7 @@ function MatchProfile() {
           <div className="direction-match excellent">
             <div className="direction-match-header">
               <span>↔ OVERALL COMMUTE FIT</span>
-              <strong>{match.score}%</strong>
+              <strong>Demo · {match.score}%</strong>
             </div>
 
             <h3>{match.score >= 90 ? "Excellent modeled fit" : "Strong modeled fit"}</h3>
@@ -4761,16 +4493,18 @@ function App() {
   async function signOut() {
     if (!supabase) return;
     await supabase.auth.signOut();
+    for(const key of ["airportCommutePlan","airportMatchRole","latestStationRideRequest","latestTransportationInterest"])sessionStorage.removeItem(key);
   }
 
   return (
     <BrowserRouter>
-      <Header session={session} />
+      <Header session={session} key={session?.user.id} />
 
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<Home session={session} key={session?.user.id} />} />
         <Route path="/transportation" element={<Transportation />} />
-        <Route path="/plan-my-commute" element={<PlanMyCommute />} />
+        <Route path="/plan-my-commute" element={<Guide />} />
+        <Route path="/sample-planner" element={<PlanMyCommute />} />
         <Route path="/commute-results" element={<CommuteResults />} />
         <Route
           path="/skip-the-bus"
@@ -4847,15 +4581,15 @@ function App() {
         <Route path="/offer-sent" element={<OfferSent />} />
 
         {/* Community modules */}
-        <Route path="/marketplace" element={<Marketplace session={session} />} />
+        <Route path="/marketplace" element={<Marketplace key={session?.user.id} session={session} />} />
         <Route path="/messages" element={<MessagesInbox session={session} authReady={authReady} />} />
         <Route path="/messages/:id" element={<Conversation session={session} authReady={authReady} />} />
 
-        <Route path="/childcare" element={<Childcare session={session} />} />
+        <Route path="/childcare" element={<Childcare key={session?.user.id} session={session} />} />
 
-        <Route path="/housing" element={<Housing session={session} />} />
+        <Route path="/housing" element={<Housing key={session?.user.id} session={session} />} />
 
-        <Route path="/jobs" element={<Jobs session={session} />} />
+        <Route path="/jobs" element={<Jobs key={session?.user.id} session={session} />} />
 
         <Route
           path="/recognition"

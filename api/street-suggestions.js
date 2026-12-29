@@ -4,7 +4,7 @@ function send(status, body) {
   return Response.json(body, {
     status,
     headers: {
-      "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
+      "Cache-Control": "private, no-store",
     },
   });
 }
@@ -28,21 +28,19 @@ function suggestionScore(name, query) {
 
 export default {
   async fetch(request) {
-    if (request.method !== "GET") {
-      return send(405, { error: "Use GET for street suggestions." });
-    }
-
-    const url = new URL(request.url);
-    const zip = String(url.searchParams.get("zip") || "").trim();
-    const query = normalize(url.searchParams.get("q") || "");
-
-    if (!/^\d{5}$/.test(zip) || query.length < 3 || query.length > 80) {
-      return send(200, { suggestions: [], county: null });
-    }
-
-    const counties = streetIndex.zipToCounties[zip] || [];
+    if (request.method !== "POST") return send(405, { error: "Use POST" });
+    const body = await request.json().catch(() => null);
+    const zip = String(body?.zip || "");
+    const query = normalize(String(body?.q || "").slice(0, 81));
+    if ((zip && !/^\d{5}$/.test(zip)) || query.length < 3 || query.length > 80)
+      return send(200, { suggestions: [] });
+    const counties = zip
+      ? streetIndex.zipToCounties[zip] || []
+      : Object.keys(streetIndex.counties);
     const names = [
-      ...new Set(counties.flatMap((county) => streetIndex.counties[county] || [])),
+      ...new Set(
+        counties.flatMap((county) => streetIndex.counties[county] || []),
+      ),
     ];
     const suggestions = names
       .map((name) => ({ name, score: suggestionScore(name, query) }))
@@ -51,7 +49,7 @@ export default {
         (first, second) =>
           first.score - second.score ||
           first.name.length - second.name.length ||
-          first.name.localeCompare(second.name)
+          first.name.localeCompare(second.name),
       )
       .slice(0, 8)
       .map((candidate) => candidate.name);

@@ -14,8 +14,8 @@ const types=["All types","Full-time","Part-time","Full-time / Part-time"];
 function readMine(){try{return JSON.parse(localStorage.getItem("airportJobListings")||"[]")}catch{return[]}}
 
 export default function Jobs({ session }){
- const [mine,setMine]=useState(readMine),[query,setQuery]=useState(""),[area,setArea]=useState("All areas"),[type,setType]=useState("All types"),[posting,setPosting]=useState(false),[selected,setSelected]=useState(null);
- useEffect(()=>{if(session&&sessionStorage.getItem("airportPendingAction")==="post-job"){sessionStorage.removeItem("airportPendingAction");setPosting(true)}},[session]);
+ const [mine,setMine]=useState(readMine),[query,setQuery]=useState(""),[area,setArea]=useState("All areas"),[type,setType]=useState("All types"),[posting,setPosting]=useState(()=>Boolean(session&&sessionStorage.getItem("airportPendingAction")==="post-job")),[selected,setSelected]=useState(null);
+ useEffect(()=>{if(session&&sessionStorage.getItem("airportPendingAction")==="post-job"){sessionStorage.removeItem("airportPendingAction")}},[session]);
  function startPosting(){if(session){setPosting(true);return}sessionStorage.setItem("airportAuthReturnTo","/jobs");sessionStorage.setItem("airportPendingAction","post-job");window.location.assign("/register")}
  const jobs=useMemo(()=>[...mine,...seedJobs].filter(j=>{const q=query.trim().toLowerCase();return(area==="All areas"||j.area===area)&&(type==="All types"||j.type.includes(type))&&(!q||[j.title,j.employer,j.area,j.shift,j.pay].join(" ").toLowerCase().includes(q))}),[mine,query,area,type]);
  function submit(e){e.preventDefault();const f=new FormData(e.currentTarget);const j={id:"mine-"+Date.now(),title:f.get("title"),employer:f.get("employer"),area:f.get("area"),type:f.get("type"),shift:f.get("shift"),pay:f.get("pay"),badge:f.get("badge"),age:"Just now",icon:"💼",description:f.get("description")};const n=[j,...mine];localStorage.setItem("airportJobListings",JSON.stringify(n));setMine(n);setPosting(false);setSelected(j)}

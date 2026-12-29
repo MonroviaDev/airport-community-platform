@@ -1,0 +1,294 @@
+.gw {
+  width: min(1140px, 92%);
+  margin: 34px auto 90px;
+  color: #10383e;
+  line-height: 1.55;
+}
+.gw h1,
+.gw h2,
+.gw p {
+  margin: 0 0 18px;
+  letter-spacing: normal;
+  line-height: 1.45;
+  color: inherit;
+}
+.gw h1,
+.gw h2 {
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+.gw h1 {
+  font-size: clamp(30px, 4vw, 44px);
+}
+.gw h2 {
+  font-size: clamp(24px, 3vw, 32px);
+  margin-top: 32px;
+}
+.gwHero {
+  background:
+    radial-gradient(ellipse at top right, #14766e, transparent 65%), #082f39;
+  color: white;
+  border-radius: 30px;
+  padding: 6%;
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  align-items: center;
+  gap: 6%;
+}
+.gwHero h1 {
+  font-size: clamp(46px, 6vw, 78px);
+  margin: 16px 0;
+  line-height: 1;
+}
+.gwHero em {
+  font-style: normal;
+  color: #ffcf70;
+}
+.gwHero p {
+  font-size: 18px;
+  max-width: 470px;
+}
+.gwTag {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: 800;
+  color: #00665f;
+}
+.gwHero > div .gwTag {
+  color: #ace9db;
+}
+.gwChat,
+.gwTile,
+.gwPanel,
+.gwMarket {
+  background: white;
+  padding: 26px;
+  border-radius: 22px;
+  border: 1px solid #d7e5e3;
+  color: #113940;
+}
+.gwChat {
+  box-shadow: 0 12px 40px #001b2538;
+}
+.gwChat h2 {
+  margin: 20px 0 12px;
+}
+.gwChat p,
+.gwBubble,
+.gwSummary {
+  padding: 16px;
+  border-radius: 12px;
+  background: #edf6f5;
+  font-size: 16px;
+}
+.gwChat strong {
+  color: #006961;
+}
+.gwGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 16px;
+}
+.gwTile {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.gwTile strong {
+  font-size: 18px;
+}
+.gwTile svg {
+  fill: none;
+  stroke: #006961;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  width: 44px;
+  background: #dbf3ef;
+  padding: 9px;
+  border-radius: 14px;
+  margin-bottom: 12px;
+}
+.gwTile:nth-child(even) svg {
+  background: #fff1cf;
+  stroke: #845100;
+}
+.gwTile img {
+  width: 100%;
+  height: 145px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.gwMarket {
+  margin-top: 36px;
+  background: #e9f1f2;
+}
+.gwMarket h2 {
+  margin-top: 10px;
+}
+.gw nav {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  text-transform: capitalize;
+  padding: 22px 0;
+  font-weight: 650;
+}
+.gwGuide {
+  max-width: 670px;
+}
+.gwPanel {
+  padding: clamp(18px, 4vw, 44px);
+}
+.gw progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  accent-color: #007367;
+  margin: 14px 0 26px;
+}
+.gw button,
+.gwOption,
+.gwOutline,
+.gwBtn,
+.gw input,
+.gw select {
+  display: inline-block;
+  font: inherit;
+  line-height: 1.35;
+  font-weight: 650;
+  padding: 12px 18px;
+  background: white;
+  border: 1px solid #aec8ca;
+  border-radius: 13px;
+  color: #10383e;
+  cursor: pointer;
+  margin: 5px 4px 5px 0;
+  min-height: 46px;
+}
+.gw input,
+.gw select,
+.gw label {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  font-weight: 500;
+}
+.gw label {
+  margin-bottom: 14px;
+  font-weight: 700;
+}
+.gw button.gwBtn,
+.gwBtn {
+  background: #00665f;
+  color: white;
+  border-color: transparent;
+}
+.gwHero .gwBtn {
+  background: #ffcc68;
+  color: #082f39;
+}
+.gwOutline {
+  background: transparent;
+  color: white;
+}
+.gw .gwOption,
+.gw [role="option"] {
+  display: grid;
+  width: 100%;
+  gap: 6px;
+  text-align: left;
+  margin: 9px 0;
+}
+.gwOption span,
+.gw small {
+  font-weight: 400;
+  color: #455f65;
+  display: block;
+}
+.gw small {
+  margin: 14px 0;
+}
+.gw [aria-pressed="true"],
+.gw [aria-selected="true"] {
+  background: #d9f3ef;
+  border-color: #00665f;
+  box-shadow: inset 0 0 0 1px #00665f;
+}
+.gw button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.gw :is(button, a):hover {
+  box-shadow: 0 0 0 2px #bc871c;
+}
+.gw :focus-visible {
+  outline: 3px solid #b47700;
+  outline-offset: 2px;
+}
+.gwRow,
+.gwDays {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 20px 0;
+}
+.gwDays,
+.gwRow:has(a) {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 4px;
+}
+.gwDays button {
+  padding: 9px;
+  text-transform: capitalize;
+  flex: 1;
+}
+.gwDash {
+  width: 100%;
+  margin: 25px auto;
+  text-align: left;
+}
+.gwWarning {
+  text-align: center;
+  padding: 12px;
+  background: #ffe2a6;
+  color: #402c04;
+}
+@media (max-width: 760px) {
+  .gwHero {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding: 24px 18px;
+  }
+  .gwHero p {
+    font-size: 16px;
+  }
+  .gwChat,
+  .gwTile {
+    padding: 18px;
+  }
+  .gwHero .gwBtn,
+  .gwOutline {
+    padding: 12px;
+  }
+  .gw {
+    margin-top: 16px;
+  }
+  .gwRow input {
+    padding: 10px;
+  }
+  .gwGrid {
+    gap: 10px;
+  }
+  .gwTile svg {
+    margin: 0;
+  }
+  .gwDash {
+    width: 100%;
+  }
+}

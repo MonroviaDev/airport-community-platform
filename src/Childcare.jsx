@@ -16,8 +16,8 @@ const areas=["All areas",...residentialAreas];
 function readMine(){try{return JSON.parse(localStorage.getItem("airportChildcareListings")||"[]")}catch{return[]}}
 
 export default function Childcare({ session }){
- const [mine,setMine]=useState(readMine),[q,setQ]=useState(""),[schedule,setSchedule]=useState("All schedules"),[type,setType]=useState("All options"),[posting,setPosting]=useState(false),[selected,setSelected]=useState(null);
- useEffect(()=>{if(session&&sessionStorage.getItem("airportPendingAction")==="post-childcare"){sessionStorage.removeItem("airportPendingAction");setPosting(true)}},[session]);
+ const [mine,setMine]=useState(readMine),[q,setQ]=useState(""),[schedule,setSchedule]=useState("All schedules"),[type,setType]=useState("All options"),[posting,setPosting]=useState(()=>Boolean(session&&sessionStorage.getItem("airportPendingAction")==="post-childcare")),[selected,setSelected]=useState(null);
+ useEffect(()=>{if(session&&sessionStorage.getItem("airportPendingAction")==="post-childcare"){sessionStorage.removeItem("airportPendingAction")}},[session]);
  function startPosting(){if(session){setPosting(true);return}sessionStorage.setItem("airportAuthReturnTo","/childcare");sessionStorage.setItem("airportPendingAction","post-childcare");window.location.assign("/register")}
  const listings=useMemo(()=>[...mine,...seed].filter(x=>{const s=q.trim().toLowerCase();return(type==="All options"||x.type===type)&&(schedule==="All schedules"||x.schedule.includes(schedule))&&(!s||[x.name,x.area,x.hours,x.ages,x.description].join(" ").toLowerCase().includes(s))}),[mine,q,type,schedule]);
  function submit(e){e.preventDefault();const f=new FormData(e.currentTarget);const x={id:"mine-"+Date.now(),name:f.get("name"),type:f.get("type"),area:f.get("area"),hours:f.get("hours"),schedule:[f.get("schedule")],ages:f.get("ages"),rate:f.get("rate"),verified:false,icon:f.get("type")==="Care Needed"?"🔎":"🧸",description:f.get("description")};const n=[x,...mine];localStorage.setItem("airportChildcareListings",JSON.stringify(n));setMine(n);setPosting(false);setSelected(x)}

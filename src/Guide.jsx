@@ -1,0 +1,462 @@
+import { useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { days, intents, intentPlan, interpret, missing } from "./lib/guide";
+import { airportWorkDestinations } from "./lib/airportLocations";
+import {
+  displayDays,
+  findMember,
+  findSyntheticMatches,
+  findVanpoolCluster,
+} from "./lib/commutePlanner";
+import { martaStations } from "./lib/martaStations";
+import LocationSearch from "./LocationSearch";
+const titles = [
+  "What would you like to do?",
+  "Where are you starting?",
+  "Where do you work?",
+  "When do you work?",
+  "How would you like to travel?",
+  "Your recommendations",
+];
+const roles = ["rider", "driver", "either"];
+function Week({ value = [], set }) {
+  return (
+    <div className="gwDays">
+      {days.map((d) => (
+        <button
+          type="button"
+          key={d}
+          aria-pressed={value.includes(d)}
+          onClick={() =>
+            set(
+              value.includes(d) ? value.filter((x) => x !== d) : [...value, d],
+            )
+          }
+        >
+          {d}
+        </button>
+      ))}
+    </div>
+  );
+}
+function Summary({ p }) {
+  return (
+    <p className="gwSummary">
+      {[
+        p.place,
+        p.transfer &&
+          martaStations.find((s) => s.nodeCode === p.transfer)?.name,
+        p.destination,
+        p.direction === "both"
+          ? "Round trip"
+          : p.direction === "home"
+            ? "To home"
+            : p.direction
+              ? "To work"
+              : "",
+        p.role,
+        displayDays(p.days),
+        p.shiftStart,
+        p.shiftEnd && "until " + p.shiftEnd,
+        p.returnDays &&
+          "Home on " +
+            displayDays(p.returnDays) +
+            (p.returnTime ? " at " + p.returnTime : ""),
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+    </p>
+  );
+}
+function Results({ p }) {
+  const m = findMember(p);
+  const matches = findSyntheticMatches(p, p.role, 1);
+  const options = [
+    [
+      "Carpool",
+      matches.length
+        ? "Top synthetic fit " +
+          matches[0].score +
+          "% · " +
+          displayDays(matches[0].commonDays) +
+          " in common"
+        : "No close modeled match. Try either role or adjust your time.",
+      "/ride-matches",
+      matches.length ? 3 : 0,
+    ],
+    [
+      "Vanpool",
+      m && findVanpoolCluster(m)
+        ? "A modeled group overlaps this area. Check the cluster details."
+        : "No modeled group confirmed. Register your interest.",
+      "/commute-results",
+      m && findVanpoolCluster(m) ? 2 : 0,
+    ],
+    ...["MARTA", "Xpress"].map((name) => {
+      const complete = m?.[name.toLowerCase() + "_full_schedule"] === "true";
+      return [
+        name,
+        complete
+          ? "The sample covers a full round trip. Check each leg."
+          : "Full coverage is unconfirmed. Check the sample times.",
+        "/commute-results",
+        complete ? 4 : 1,
+      ];
+    }),
+    [
+      "MARTA + Last Mile",
+      "Choose a station and arrival window for your ride home.",
+      "/skip-the-bus",
+      p.intent === 4 ? 10 : 0,
+    ],
+  ];
+  return (
+    <>
+      <Summary p={p} />
+      <p>
+        Estimates use synthetic commutes. No live member rides are listed.
+        Transit and vanpool use the closest sample in your ZIP, which may differ
+        from your shift, days or work area.
+      </p>
+      {!m ? (
+        <p>No model coverage for this ZIP. Go back and try a nearby area.</p>
+      ) : (
+        <>
+          {options
+            .sort((a, b) => b[3] - a[3])
+            .map(([name, text, url], i) => (
+              <Link className="gwOption" key={name} to={url}>
+                <strong>
+                  {i + 1}. {name} →
+                </strong>
+                <span>{text}</span>
+              </Link>
+            ))}
+          <Link className="gwBtn" to="/transportation-interest">
+            {p.role === "driver"
+              ? "Save driving interest"
+              : "Save ride interest"}
+          </Link>
+          <small>
+            Your account saves one workweek. Direction and separate return
+            schedules stay in this tab.
+          </small>
+        </>
+      )}
+    </>
+  );
+}
+export default function Guide() {
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const edit = params.has("edit");
+  const [initial] = useState(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem("airportCommutePlan"));
+      return (edit || params.has("results")) &&
+        saved?.mode === "member" &&
+        saved.criteria?.role
+        ? saved.criteria
+        : null;
+    } catch {
+      return null;
+    }
+  });
+  const [p, set] = useState(
+    initial || {
+      days: [],
+      ...(intents[params.get("mode")]
+        ? intentPlan(Number(params.get("mode")))
+        : {}),
+    },
+  );
+  const [step, go] = useState(
+    params.has("assistant")
+      ? -1
+      : params.has("results") && initial
+        ? 5
+        : edit && initial
+          ? 3
+          : p.intent != null
+            ? 1
+            : 0,
+  );
+  const [history, remember] = useState([]);
+  const [prompt, ask] = useState(
+    "Tell me about your trip. Try “I work at the airport at 3:45 AM and live near Newnan.”",
+  );
+  const [reply, type] = useState("");
+  const update = (patch) => set({ ...p, ...patch });
+  const valid = [
+    p.intent != null,
+    p.homeZip,
+    p.destination,
+    p.shiftStart &&
+      p.shiftEnd &&
+      p.shiftStart !== p.shiftEnd &&
+      p.days?.length &&
+      (!p.returnDays || p.returnDays.length),
+    p.role,
+  ];
+  function finish() {
+    sessionStorage.setItem("airportMatchRole", p.role);
+    sessionStorage.setItem(
+      "airportCommutePlan",
+      JSON.stringify({
+        mode: "member",
+        criteria: p,
+        modelMemberId: findMember(p)?.synthetic_id,
+      }),
+    );
+    navigate("/plan-my-commute?results", { replace: true });
+    go(5);
+    window.scrollTo(0, 0);
+  }
+  function next() {
+    if (step === 4) return finish();
+    go(step + 1);
+    window.scrollTo(0, 0);
+  }
+  function send(e) {
+    e.preventDefault();
+    const value = interpret(reply, p);
+    remember([...history, { prompt, summary: value }]);
+    set(value);
+    type("");
+    ask(
+      missing(value) ||
+        "Ready to compare modeled options. Review your trip or open results.",
+    );
+  }
+  return (
+    <main className="gw gwGuide">
+      <section className="gwPanel">
+        {step < 0 ? (
+          <>
+            <span className="gwTag">Local assistant</span>
+            <h1>Gateway Commute Assistant</h1>
+            {history.slice(-2).map(({ prompt, summary }, i) => (
+              <div key={i}>
+                <small>{prompt}</small>
+                <Summary p={summary} />
+              </div>
+            ))}
+            {!history.length && <Summary p={p} />}
+            <p role="status" className="gwBubble">
+              {prompt}
+            </p>
+            {prompt.startsWith("Where") &&
+              airportWorkDestinations.map((d) => (
+                <button
+                  key={d}
+                  onClick={() => {
+                    const v = { ...p, destination: d };
+                    remember([...history, { prompt, summary: v }]);
+                    set(v);
+                    ask(missing(v) || "Your trip is ready.");
+                  }}
+                >
+                  {d}
+                </button>
+              ))}
+            <form onSubmit={send}>
+              <input
+                aria-label="Your reply"
+                value={reply}
+                onChange={(e) => type(e.target.value)}
+                placeholder="City, shift or travel plans"
+                required
+              />
+              <button className="gwBtn">Send</button>
+            </form>
+            <small>
+              Use a city or ZIP here. For private address search, open the
+              steps.
+            </small>
+            <button
+              onClick={() =>
+                go(
+                  Math.max(
+                    0,
+                    valid.findIndex((v) => !v),
+                  ),
+                )
+              }
+            >
+              Review steps
+            </button>
+            {!missing(p) && (
+              <button className="gwBtn" onClick={finish}>
+                Open results
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <span className="gwTag">
+              Plan my commute · Step {step + 1} of 6
+            </span>
+            <progress value={step + 1} max="6" />
+            <h1>{titles[step]}</h1>
+            {step === 0 &&
+              intents.map((label, i) => (
+                <button
+                  className="gwOption"
+                  key={label}
+                  aria-pressed={p.intent === i}
+                  onClick={() => update({ ...intentPlan(i), returnDays: null })}
+                >
+                  {label}
+                </button>
+              ))}
+            {step === 1 && (
+              <>
+                {p.intent === 4 && (
+                  <label>
+                    Station for the ride home
+                    <select
+                      value={p.transfer || ""}
+                      onChange={(e) => update({ transfer: e.target.value })}
+                    >
+                      <option value="">Choose later</option>
+                      {martaStations.map((s) => (
+                        <option key={s.nodeCode} value={s.nodeCode}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <LocationSearch plan={p} update={update} />
+              </>
+            )}
+            {step === 2 &&
+              airportWorkDestinations.map((destination) => (
+                <button
+                  className="gwOption"
+                  key={destination}
+                  aria-pressed={p.destination === destination}
+                  onClick={() => update({ destination })}
+                >
+                  {destination}
+                </button>
+              ))}
+            {step === 3 && (
+              <>
+                <label>
+                  Direction
+                  <select
+                    value={p.direction}
+                    onChange={(e) =>
+                      update({ direction: e.target.value, returnDays: null })
+                    }
+                  >
+                    <option value="both">Round trip</option>
+                    <option value="work">To work</option>
+                    <option value="home">Home from work</option>
+                  </select>
+                </label>
+                <div className="gwRow">
+                  {["shiftStart", "shiftEnd"].map((key, i) => (
+                    <label key={key}>
+                      Shift {i ? "end" : "start"}
+                      <input
+                        type="time"
+                        value={p[key] || ""}
+                        onChange={(e) => update({ [key]: e.target.value })}
+                      />
+                    </label>
+                  ))}
+                </div>
+                {p.shiftEnd && p.shiftEnd < p.shiftStart && (
+                  <small>Ends the next day.</small>
+                )}
+                <p>Workdays · select shift start days</p>
+                <Week value={p.days} set={(days) => update({ days })} />
+                {p.direction === "both" && (
+                  <>
+                    <button
+                      aria-pressed={!!p.returnDays}
+                      onClick={() =>
+                        update({
+                          returnDays: p.returnDays ? null : [...p.days],
+                        })
+                      }
+                    >
+                      Different return schedule
+                    </button>
+                    {p.returnDays && (
+                      <>
+                        <p>
+                          Which shifts need a ride home? Select by shift start
+                          day.
+                        </p>
+                        <Week
+                          value={p.returnDays}
+                          set={(returnDays) => update({ returnDays })}
+                        />
+                        <label>
+                          Return departure time
+                          <input
+                            type="time"
+                            value={p.returnTime || p.shiftEnd}
+                            onChange={(e) =>
+                              update({ returnTime: e.target.value })
+                            }
+                          />
+                        </label>
+                      </>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+            {step === 4 && (
+              <>
+                {history.slice(-2).map(({ prompt, summary }, i) => (
+                  <div key={i}>
+                    <small>{prompt}</small>
+                    <Summary p={summary} />
+                  </div>
+                ))}
+                {!history.length && <Summary p={p} />}
+                {roles.map((role) => (
+                  <button
+                    className="gwOption"
+                    key={role}
+                    aria-pressed={p.role === role}
+                    onClick={() => update({ role })}
+                  >
+                    {role === "driver"
+                      ? "Driver · offer seats"
+                      : role === "rider"
+                        ? "Rider · find a seat"
+                        : "Either"}
+                  </button>
+                ))}
+              </>
+            )}
+            {step === 5 && <Results p={p} />}
+            <div className="gwRow">
+              <button onClick={() => (step ? go(step - 1) : navigate("/"))}>
+                ← Back
+              </button>
+              {step < 5 && (
+                <button
+                  className="gwBtn"
+                  disabled={!valid[step]}
+                  onClick={next}
+                >
+                  {step === 4 ? "See recommendations" : "Continue →"}
+                </button>
+              )}
+            </div>
+            {step === 0 && (
+              <Link to="/sample-planner">Explore sample commutes</Link>
+            )}
+          </>
+        )}
+      </section>
+    </main>
+  );
+}

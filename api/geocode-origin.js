@@ -14,9 +14,13 @@ function send(status, body, extraHeaders = {}) {
 export default {
   async fetch(request) {
     if (request.method !== "POST") {
-      return send(405, { error: "Use POST for private origin lookup." }, {
-        Allow: "POST",
-      });
+      return send(
+        405,
+        { error: "Use POST for private origin lookup." },
+        {
+          Allow: "POST",
+        },
+      );
     }
 
     let body;
@@ -61,7 +65,8 @@ export default {
 
       if (!censusResponse.ok) {
         return send(502, {
-          error: "The address service is temporarily unavailable. Try again shortly.",
+          error:
+            "The address service is temporarily unavailable. Try again shortly.",
         });
       }
 
@@ -70,15 +75,27 @@ export default {
       const latitude = Number(match?.coordinates?.y);
       const longitude = Number(match?.coordinates?.x);
 
-      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      if (
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude) ||
+        latitude < 30 ||
+        latitude > 36 ||
+        longitude < -86 ||
+        longitude > -80 ||
+        match.addressComponents?.zip !== zip
+      ) {
         return send(422, {
-          error: "We could not locate that starting point. Include city, state and ZIP.",
+          error:
+            "We could not locate that starting point. Include city, state and ZIP.",
         });
       }
 
       const zoneLatitude = Number(latitude.toFixed(2));
       const zoneLongitude = Number(longitude.toFixed(2));
-      const matchedZip = String(match?.addressComponents?.zip || zip).slice(0, 5);
+      const matchedZip = String(match?.addressComponents?.zip || zip).slice(
+        0,
+        5,
+      );
 
       return send(200, {
         originZone: {
@@ -89,7 +106,6 @@ export default {
           source: "census-geocoder-rounded",
         },
         matchedZip: /^\d{5}$/.test(matchedZip) ? matchedZip : null,
-        matchedAddress: match?.matchedAddress || null,
       });
     } catch {
       return send(502, {

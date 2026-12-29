@@ -15,8 +15,8 @@ const areas=["All areas",...residentialAreas];
 function readMine(){try{return JSON.parse(localStorage.getItem("airportHousingListings")||"[]")}catch{return[]}}
 
 export default function Housing({ session }){
- const [mine,setMine]=useState(readMine),[q,setQ]=useState(""),[type,setType]=useState("All housing"),[area,setArea]=useState("All areas"),[posting,setPosting]=useState(false),[selected,setSelected]=useState(null);
- useEffect(()=>{if(session&&sessionStorage.getItem("airportPendingAction")==="post-housing"){sessionStorage.removeItem("airportPendingAction");setPosting(true)}},[session]);
+ const [mine,setMine]=useState(readMine),[q,setQ]=useState(""),[type,setType]=useState("All housing"),[area,setArea]=useState("All areas"),[posting,setPosting]=useState(()=>Boolean(session&&sessionStorage.getItem("airportPendingAction")==="post-housing")),[selected,setSelected]=useState(null);
+ useEffect(()=>{if(session&&sessionStorage.getItem("airportPendingAction")==="post-housing"){sessionStorage.removeItem("airportPendingAction")}},[session]);
  function startPosting(){if(session){setPosting(true);return}sessionStorage.setItem("airportAuthReturnTo","/housing");sessionStorage.setItem("airportPendingAction","post-housing");window.location.assign("/register")}
  const listings=useMemo(()=>[...mine,...seed].filter(x=>{const s=q.trim().toLowerCase();return(type==="All housing"||x.type===type)&&(area==="All areas"||x.area===area)&&(!s||[x.title,x.area,x.type,x.description].join(" ").toLowerCase().includes(s))}),[mine,q,type,area]);
  function submit(e){e.preventDefault();const f=new FormData(e.currentTarget);const x={id:"mine-"+Date.now(),title:f.get("title"),price:Number(f.get("price")||0),type:f.get("type"),area:f.get("area"),commute:f.get("commute"),available:f.get("available"),icon:"🏡",poster:"My listing",description:f.get("description")};const n=[x,...mine];localStorage.setItem("airportHousingListings",JSON.stringify(n));setMine(n);setPosting(false);setSelected(x)}

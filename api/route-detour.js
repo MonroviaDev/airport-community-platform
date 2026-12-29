@@ -4,7 +4,7 @@ function send(status, body, extraHeaders = {}) {
   return Response.json(body, {
     status,
     headers: {
-      "Cache-Control": "private, max-age=3600",
+      "Cache-Control": "private, no-store",
       ...extraHeaders,
     },
   });
