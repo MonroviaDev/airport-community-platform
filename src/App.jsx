@@ -5,9 +5,10 @@ import {
   Link,
   useNavigate,
   useLocation,
+  useNavigationType,
   useParams,
 } from "react-router-dom";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
 import "./App.css";
 import { gatewayMark, gatewayWordmark } from "./brandAssets";
 import Marketplace from "./Marketplace";
@@ -57,6 +58,17 @@ function readSessionObject(key) {
   } catch {
     return {};
   }
+}
+
+function RouteScroll() {
+  const { pathname, hash } = useLocation();
+  const navigation = useNavigationType();
+  useLayoutEffect(() => {
+    if (navigation !== "POP" && !hash) {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    }
+  }, [pathname, hash, navigation]);
+  return null;
 }
 
 function Header({ session }) {
@@ -4498,6 +4510,7 @@ function App() {
 
   return (
     <BrowserRouter>
+      <RouteScroll />
       <Header session={session} key={session?.user.id} />
 
       <Routes>

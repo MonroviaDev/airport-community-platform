@@ -19,6 +19,14 @@ try {
     await page.setViewportSize({ width, height: 850 });
     await page.goto(url);
     await page.waitForSelector(".gwHero");
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    assert((await page.evaluate(() => window.scrollY)) > 0);
+    await page.locator('a[href="/jobs"]').click();
+    await page.waitForURL("**/jobs");
+    await page.waitForSelector("main h1");
+    assert.equal(await page.evaluate(() => window.scrollY), 0);
+    await page.goBack();
+    await page.waitForSelector(".gwHero");
 
     assert(
       await page.evaluate(
