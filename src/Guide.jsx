@@ -121,6 +121,7 @@ function Results({ p }) {
         Transit and vanpool use the closest sample in your ZIP, which may differ
         from your shift, days or work area.
       </p>
+      <div className="gwRow"><Link to="/rides">Find or start a vanpool</Link><Link to="/rides?tab=carpool">Carpool invites &amp; ratings</Link></div>
       {!m ? (
         <p>No model coverage for this ZIP. Go back and try a nearby area.</p>
       ) : (

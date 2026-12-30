@@ -1,3 +1,4 @@
+import RideHub, { RenewalBanner } from "./RideHub";
 import {
   BrowserRouter,
   Routes,
@@ -2464,7 +2465,7 @@ function Register({ session, authReady }) {
       <main className="page flow-page">
         <div className="flow-card auth-flow-card">
           <span className="eyebrow">ACCOUNT SETUP</span>
-          <h1>Secure sign-in is not configured.</h1>
+          <h1>Secure sign-in is not configured.</h1><Link to="/rides">Try shared rides with test members</Link>
           <p className="flow-intro">
             Add the Supabase project URL and publishable key before testing member accounts.
           </p>
@@ -4500,11 +4501,13 @@ function App() {
       <RouteScroll />
       <Header session={session} key={session?.user.id} />
 
+      {session && <RenewalBanner key={session.user.id} />}
       <Routes>
         <Route path="/" element={<Home session={session} key={session?.user.id} />} />
         <Route path="/transportation" element={<Transportation />} />
         <Route path="/plan-my-commute" element={<Guide />} />
         <Route path="/sample-planner" element={<PlanMyCommute />} />
+        <Route path="/rides" element={<RideHub key={session?.user.id || "guest"} session={session} />} />
         <Route path="/commute-results" element={<CommuteResults />} />
         <Route
           path="/skip-the-bus"

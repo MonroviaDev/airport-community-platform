@@ -19,7 +19,7 @@ const modes = [
   ],
   [
     "Vanpool",
-    "Explore groups on a regular shift.",
+    "Find a vanpool or start a group.",
     5,
     "M2 16V5H17L22 11V16H19M15 16H9M5 16H2M2 11H22M9 5V11M15 5V11M9 17A2 2 0 1 1 5 17A2 2 0 1 1 9 17M19 17A2 2 0 1 1 15 17A2 2 0 1 1 19 17",
   ],
@@ -74,7 +74,7 @@ export function Home({ session }) {
       <h2>Ways to get there</h2>
       <div className="gwGrid">
         {modes.map(([name, info, i, path]) => (
-          <Link className="gwTile" key={name} to={"/plan-my-commute?mode=" + i}>
+          <Link className="gwTile" key={name} to={i===5?"/rides":"/plan-my-commute?mode=" + i}>
             <svg aria-hidden="true" viewBox="0 0 24 24">
               <path d={path} />
             </svg>
@@ -83,6 +83,7 @@ export function Home({ session }) {
           </Link>
         ))}
       </div>
+      <div className="gwRow"><Link className="gwOption" to="/rides?tab=carpool">Carpool invites &amp; ratings</Link><Link className="gwOption" to="/rides?tab=trust">Trust &amp; documents</Link></div>
       {session && <Dashboard />}
       <section className="gwMarket">
         <span className="gwTag">Community marketplace</span>

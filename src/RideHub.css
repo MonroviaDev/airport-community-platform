@@ -1,0 +1,103 @@
+.gw.rideHub {
+  max-width: 760px;
+  overflow-wrap: anywhere;
+}
+.rideHub .gwPanel,
+.rideHub .gwSummary,
+.rideHub .gwOption,
+.rideHub form {
+  margin: 16px 0;
+}
+.rideHub .gwOption {
+  display: grid;
+  gap: 6px;
+}
+.rideContent {
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  margin: 20px 0;
+}
+.rideHub label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  margin: 12px 0;
+  font-weight: 650;
+}
+.rideHub :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 16px;
+  min-height: 46px;
+  padding: 10px;
+  border: 1px solid #96bbb5;
+  border-radius: 10px;
+  background: white;
+  color: #153f42;
+}
+.rideHub button:not(.gwBtn) {
+  background: #e2f3ef;
+  color: #134e4b;
+  border: 0;
+  border-radius: 12px;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 8px 12px;
+  margin: 4px 2px;
+  cursor: pointer;
+}
+.rideHub button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.rideHub .gwDays {
+  display: flex;
+  flex-wrap: wrap;
+}
+.rideHub .gwDays button[aria-pressed="true"],
+.hubNav a[aria-current] {
+  background: #075951;
+  color: white;
+}
+.hubNav,
+.starBar {
+  display: flex;
+  gap: 3px;
+  margin: 18px 0;
+}
+.hubNav {
+  padding: 4px;
+  border-radius: 16px;
+  background: #e2f3ef;
+}
+.hubNav a {
+  flex: 1;
+  padding: 13px 2px;
+  text-align: center;
+  font-weight: 700;
+  color: #174541;
+  border-radius: 12px;
+  font-size: 15px;
+  text-decoration: none;
+}
+.memberRow {
+  border-top: 1px solid #c9dad8;
+  padding: 16px 0;
+}
+.rideHub .starBar button {
+  flex: 1;
+  padding: 0;
+  font-size: 28px;
+}
+.rideHub .starBar button[aria-pressed="true"] {
+  outline: 2px solid #915900;
+}
+.rideHub small {
+  display: block;
+  margin-bottom: 14px;
+}
+.rideHub .gwRow > * {
+  flex: 1 1 145px;
+}

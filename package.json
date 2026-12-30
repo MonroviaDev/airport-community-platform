@@ -15,6 +15,7 @@
     "build:census-streets": "node scripts/build-census-street-index.js"
   },
   "dependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "@supabase/supabase-js": "^2.116.0",
     "maplibre-gl": "^5.24.0",
     "react": "^19.2.8",
