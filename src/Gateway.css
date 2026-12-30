@@ -292,3 +292,39 @@
     width: 100%;
   }
 }
+.gwAssistant h1 {
+  font-size: clamp(26px, 4vw, 36px);
+  margin: 14px 0 22px;
+  outline: none;
+}
+.gwAssistant .gwBtn {
+  width: 100%;
+  font-size: 18px;
+  min-height: 54px;
+}
+.gwAnswers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.gwAnswers button {
+  margin: 0;
+  padding: 12px 8px;
+  background: #edf7f5;
+}
+.gwAssistant label {
+  margin-bottom: 4px;
+}
+.gwAssistant form {
+  margin-bottom: 14px;
+}
+.gwAssistant [role="alert"] {
+  color: #8a3412;
+}
+.gwAssistant .gwSummary {
+  margin-top: 14px;
+}
+.gwAssistant h2 {
+  font-size: 20px;
+}

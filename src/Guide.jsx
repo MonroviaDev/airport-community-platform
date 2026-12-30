@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { days, intents, intentPlan, interpret, missing } from "./lib/guide";
+import { days, intents, intentPlan, interpret, questionFor } from "./lib/guide";
 import { airportWorkDestinations } from "./lib/airportLocations";
 import {
   displayDays,
@@ -181,11 +181,6 @@ export default function Guide() {
             ? 1
             : 0,
   );
-  const [history, remember] = useState([]);
-  const [prompt, ask] = useState(
-    "Tell me about your trip. Try “I work at the airport at 3:45 AM and live near Newnan.”",
-  );
-  const [reply, type] = useState("");
   const update = (patch) => set({ ...p, ...patch });
   const valid = [
     p.intent != null,
@@ -217,80 +212,11 @@ export default function Guide() {
     go(step + 1);
     window.scrollTo(0, 0);
   }
-  function send(e) {
-    e.preventDefault();
-    const value = interpret(reply, p);
-    remember([...history, { prompt, summary: value }]);
-    set(value);
-    type("");
-    ask(
-      missing(value) ||
-        "Ready to compare modeled options. Review your trip or open results.",
-    );
-  }
   return (
     <main className="gw gwGuide">
       <section className="gwPanel">
         {step < 0 ? (
-          <>
-            <span className="gwTag">Local assistant</span>
-            <h1>Gateway Commute Assistant</h1>
-            {history.slice(-2).map(({ prompt, summary }, i) => (
-              <div key={i}>
-                <small>{prompt}</small>
-                <Summary p={summary} />
-              </div>
-            ))}
-            {!history.length && <Summary p={p} />}
-            <p role="status" className="gwBubble">
-              {prompt}
-            </p>
-            {prompt.startsWith("Where") &&
-              airportWorkDestinations.map((d) => (
-                <button
-                  key={d}
-                  onClick={() => {
-                    const v = { ...p, destination: d };
-                    remember([...history, { prompt, summary: v }]);
-                    set(v);
-                    ask(missing(v) || "Your trip is ready.");
-                  }}
-                >
-                  {d}
-                </button>
-              ))}
-            <form onSubmit={send}>
-              <input
-                aria-label="Your reply"
-                value={reply}
-                onChange={(e) => type(e.target.value)}
-                placeholder="City, shift or travel plans"
-                required
-              />
-              <button className="gwBtn">Send</button>
-            </form>
-            <small>
-              Use a city or ZIP here. For private address search, open the
-              steps.
-            </small>
-            <button
-              onClick={() =>
-                go(
-                  Math.max(
-                    0,
-                    valid.findIndex((v) => !v),
-                  ),
-                )
-              }
-            >
-              Review steps
-            </button>
-            {!missing(p) && (
-              <button className="gwBtn" onClick={finish}>
-                Open results
-              </button>
-            )}
-          </>
+          <Assistant p={p} set={set} finish={finish} edit={() => go(0)} />
         ) : (
           <>
             <span className="gwTag">
@@ -413,13 +339,7 @@ export default function Guide() {
             )}
             {step === 4 && (
               <>
-                {history.slice(-2).map(({ prompt, summary }, i) => (
-                  <div key={i}>
-                    <small>{prompt}</small>
-                    <Summary p={summary} />
-                  </div>
-                ))}
-                {!history.length && <Summary p={p} />}
+                <Summary p={p} />
                 {roles.map((role) => (
                   <button
                     className="gwOption"
@@ -458,5 +378,123 @@ export default function Guide() {
         )}
       </section>
     </main>
+  );
+}
+
+function Assistant({ p, set, finish, edit }) {
+  const [field, question, example] = questionFor(p);
+  const [reply, type] = useState("");
+  const [error, showError] = useState("");
+  const [past, remember] = useState([]);
+  const heading = useRef(null);
+  useLayoutEffect(() => {
+    heading.current.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [field]);
+  function accept(next) {
+    if (JSON.stringify(next) === JSON.stringify(p)) {
+      showError(
+        "I couldn't read that answer. Try " +
+          example +
+          " or use the guided steps.",
+      );
+      return;
+    }
+    remember([...past, p]);
+    set(next);
+    type("");
+    showError("");
+  }
+  function back() {
+    set(past.at(-1));
+    remember(past.slice(0, -1));
+    type("");
+    showError("");
+  }
+  const choices = {
+    intent: intents.map((name, i) => [name, intentPlan(i)]),
+    days: [
+      ["Weekdays", { days: days.slice(0, 5) }],
+      ["Weekends", { days: days.slice(5) }],
+      ["Every day", { days }],
+    ],
+    destination: airportWorkDestinations.map((destination) => [
+      destination,
+      { destination },
+    ]),
+    role: [
+      ["Ride", { role: "rider" }],
+      ["Drive", { role: "driver" }],
+      ["Either", { role: "either" }],
+    ],
+  }[field];
+  return (
+    <div className="gwAssistant">
+      <span className="gwTag">Gateway Commute Assistant</span>
+      <h1 ref={heading} tabIndex={-1} id="assistant-question">
+        {question}
+      </h1>
+      {field === "ready" ? (
+        <>
+          <button className="gwBtn" onClick={finish}>
+            See my results
+          </button>
+          <h2>Your trip</h2>
+          <Summary p={p} />
+          <button onClick={edit}>Edit trip details</button>
+        </>
+      ) : (
+        <>
+          {choices && (
+            <div className="gwAnswers">
+              {choices.map(([label, patch]) => (
+                <button key={label} onClick={() => accept({ ...p, ...patch })}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              accept(interpret(reply.trim(), p));
+            }}
+          >
+            <label htmlFor="assistant-answer">
+              {field === "intent"
+                ? "Or describe your commute"
+                : choices
+                  ? "Or type your answer"
+                  : "Your answer"}
+            </label>
+            <input
+              id="assistant-answer"
+              aria-labelledby="assistant-question"
+              placeholder={example}
+              autoComplete="off"
+              value={reply}
+              onChange={(e) => {
+                type(e.target.value);
+                showError("");
+              }}
+              required
+            />
+            {error && <p role="alert">{error}</p>}
+            <button className="gwBtn" disabled={!reply.trim()}>
+              Continue
+            </button>
+          </form>
+          {field === "home" && (
+            <small>
+              Use a city or ZIP here. Use the guided steps for a private address
+              search.
+            </small>
+          )}
+          {past.length > 0 && <button onClick={back}>Back</button>}
+          <button onClick={edit}>Use guided steps</button>
+          {past.length > 0 && <Summary p={p} />}
+        </>
+      )}
+    </div>
   );
 }

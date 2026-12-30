@@ -125,7 +125,7 @@ try {
       ).criteria.transfer,
     );
     await page.goto(url + "plan-my-commute?assistant");
-    const reply = page.getByLabel("Your reply");
+    const reply = page.locator("#assistant-answer");
     for (const line of [
       "I work at the airport at 3:45 AM and live near Newnan.",
       "weekdays",
@@ -133,10 +133,44 @@ try {
       "noon",
     ]) {
       await reply.fill(line);
-      await click("Send");
-      console.log(await page.getByRole("status").innerText());
+      await click("Continue");
+      await page.locator("#assistant-question").waitFor();
     }
-    await click("Open results");
+    const results = page.getByRole("button", {
+      name: "See my results",
+      exact: true,
+    });
+    await results.waitFor();
+    assert.equal(await reply.count(), 0);
+    assert(
+      await results.evaluate(
+        (el) =>
+          el.getBoundingClientRect().bottom <= innerHeight &&
+          el.getBoundingClientRect().top >= 0,
+      ),
+    );
+    await results.click();
+    await page.getByText("Your recommendations").waitFor();
+    await page.setViewportSize({ width, height: 568 });
+    await page.goto(url + "plan-my-commute?assistant");
+    await click("Find a ride to work");
+    await page.getByPlaceholder("Newnan or 30265").fill("30265");
+    await click("Continue");
+    await click("Weekdays");
+    await click("Domestic Terminal");
+    await page.getByPlaceholder("3:45 AM").fill("3:45 AM");
+    await click("Continue");
+    await page.getByPlaceholder("12:15 PM").fill("noon");
+    await click("Continue");
+    await results.waitFor();
+    assert(
+      await results.evaluate(
+        (el) =>
+          el.getBoundingClientRect().bottom <= innerHeight &&
+          el.getBoundingClientRect().top >= 0,
+      ),
+    );
+    await page.setViewportSize({ width, height: 850 });
     for (const route of [
       "skip-the-bus",
       "marketplace",

@@ -103,15 +103,27 @@ export function interpret(value, p) {
     ] = times[0];
   return next;
 }
-export function missing(p) {
+
+export function questionFor(p) {
   if (p.intent == null)
-    return "Are you looking for a ride to work, a ride home, transit, or offering to drive?";
-  if (!p.homeZip) return "Which city or ZIP is near home?";
-  if (!p.days?.length) return "Which days do you work?";
-  if (!p.destination) return "Where do you work at the airport?";
-  if (!p.shiftStart) return "When does your shift start?";
+    return [
+      "intent",
+      "What kind of ride do you need?",
+      "I start at 3:45 AM near Newnan",
+    ];
+  if (!p.homeZip)
+    return ["home", "What city or ZIP code do you live in?", "Newnan or 30265"];
+  if (!p.days?.length)
+    return ["days", "Which days do you work?", "Monday, Wednesday and Friday"];
+  if (!p.destination)
+    return [
+      "destination",
+      "Where do you work at the airport?",
+      "Domestic Terminal",
+    ];
+  if (!p.shiftStart) return ["start", "When does your shift start?", "3:45 AM"];
   if (!p.shiftEnd || p.shiftEnd === p.shiftStart)
-    return "When does your shift end?";
-  if (!p.role) return "Would you ride, drive, or do either?";
-  return "";
+    return ["end", "When does your shift end?", "12:15 PM"];
+  if (!p.role) return ["role", "Would you like to ride or drive?", "Either"];
+  return ["ready", "Your commute plan is ready"];
 }
