@@ -513,7 +513,7 @@ export function findStationRideMatches(request, limit = 18) {
       const commonDays = candidate.work_days
         .split("|")
         .filter((day) => requestedDays.has(day));
-      if (commonDays.length < 2) return null;
+      if (commonDays.length < Math.min(2, requestedDays.size) || !requestedDays.size) return null;
 
       const candidateArrivalTime = modeledStationArrival(
         candidate,

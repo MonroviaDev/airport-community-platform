@@ -523,7 +523,7 @@ function CommuteResults() {
 
       <div className="commute-results-heading">
         <div>
-          <span className="eyebrow">MODELED SAMPLE · VERIFY BEFORE TRAVEL</span><p>Based on {member.airport_destination}, {displayDays(member.work_days)}, {member.shift_start_time} to {member.shift_end_time}. Your actual schedule may differ.</p>
+          <span className="eyebrow">MODELED SAMPLE · VERIFY BEFORE TRAVEL</span><p>Based on {member.airport_destination}, {displayDays(member.work_days)}, {displayTime(member.shift_start_time)} to {displayTime(member.shift_end_time)}. Your actual schedule may differ.</p>
           <h1>{plannedCommute.homeZip} to {plannedCommute.destination}</h1>
           <p>
             {displayDays(plannedCommute.days)} · {displayTime(plannedCommute.shiftStart)}–{displayTime(plannedCommute.shiftEnd)}
@@ -574,12 +574,12 @@ function CommuteResults() {
 
         <CommuteOption
           icon="🚐"
-          title="Carpool / vanpool"
-          status={vanpool ? "Demand found nearby" : "Interest can be collected"}
+          title="Vanpool potential"
+          status={vanpool ? "Modeled group only" : "No modeled group"}
           tone={vanpool ? "shared" : "partial"}
-          summary={vanpool ? `${vanpool.home_zctas.replaceAll("|", ", ")} · ${vanpool.start_window} start window` : `${member.home_county} · ${member.shift_family.replace("_", " ")} shift`}
-          note={vanpool ? "This corridor shows strong potential for shared transportation. Actual availability depends on employee interest." : "No shared-ride group is available yet, but joining the interest list can help build one."}
-          action={isDemo ? "Enter My Real Commute" : "I'm Interested"}
+          summary={vanpool ? `${vanpool.synthetic_candidate_members} synthetic commuters across ZIPs ${vanpool.home_zctas.replaceAll("|", ", ")}. Sample destination: ${vanpool.airport_destination}. Typical shift: ${displayTime(vanpool.dominant_shift_start)} to ${displayTime(vanpool.dominant_shift_end)} (${displayDays(vanpool.dominant_work_days)}).` : "No comparable group in the sample for this area and shift."}
+          note={"Gateway estimates potential demand from synthetic schedules. It does not check active vans or seats. " + (isSupabaseConfigured ? "Registering interest does not book a ride." : "Interest saving is unavailable in this preview.")}
+          action={isDemo ? "Enter My Real Commute" : isSupabaseConfigured ? "Register interest" : null}
           actionLink={isDemo ? "/plan-my-commute" : "/transportation-interest"}
         />
       </div>
@@ -718,14 +718,17 @@ function SkipBusPlanner({ session, authReady }) {
     criteria.homeZip &&
     criteria.originZone?.latitude != null &&
     criteria.originZone?.longitude != null;
-  const [stationNodeCode, setStationNodeCode] = useState(criteria.transfer || criteria.station || "");
-  const [stationArrivalTime, setStationArrivalTime] = useState("");
-  const [arrivalFlexMinutes, setArrivalFlexMinutes] = useState("15");
-  const [workDays, setWorkDays] = useState(criteria.returnDays || criteria.days || []);
-  const [lastMileMode, setLastMileMode] = useState("either");
-  const [rideRole, setRideRole] = useState(criteria.role || "rider");
-  const [seatsAvailable, setSeatsAvailable] = useState("2");
-  const [maxWaitMinutes, setMaxWaitMinutes] = useState("15");
+  const recent = readSessionObject("latestStationRideRequest");
+  const draft = !session && recent.preview && recent.planId === savedPlan.planId
+    && savedPlan.planId ? recent : {};
+  const [stationNodeCode, setStationNodeCode] = useState(draft.station?.nodeCode || criteria.transfer || criteria.station || "");
+  const [stationArrivalTime, setStationArrivalTime] = useState(draft.stationArrivalTime || "");
+  const [arrivalFlexMinutes, setArrivalFlexMinutes] = useState(draft.arrivalFlexMinutes || "15");
+  const [workDays, setWorkDays] = useState(draft.workDays || criteria.returnDays || criteria.days || []);
+  const [lastMileMode, setLastMileMode] = useState(draft.lastMileMode || "either");
+  const [rideRole, setRideRole] = useState(draft.rideRole || criteria.role || "rider");
+  const [seatsAvailable, setSeatsAvailable] = useState(draft.seatsAvailable || "2");
+  const [maxWaitMinutes, setMaxWaitMinutes] = useState(draft.maxWaitMinutes || "15");
   const [loadingSaved, setLoadingSaved] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -809,12 +812,13 @@ function SkipBusPlanner({ session, authReady }) {
     };
 
     try {
-      await saveStationRideRequest(request);
+      if (session) await saveStationRideRequest(request);
+      else Object.assign(request, { preview: true, planId: savedPlan.planId });
       sessionStorage.setItem(
         "latestStationRideRequest",
         JSON.stringify(request)
       );
-      navigate("/skip-the-bus-confirmed");
+      navigate(session ? "/skip-the-bus-confirmed" : "/skip-the-bus-matches");
     } catch (saveError) {
       setError(saveError.message);
       setSaving(false);
@@ -851,30 +855,6 @@ function SkipBusPlanner({ session, authReady }) {
     );
   }
 
-  if (!session) {
-    return (
-      <main className="page flow-page">
-        <div className="flow-card auth-flow-card">
-          <span className="eyebrow">SKIP THE BUS</span>
-          <h1>Sign in to save your ride home.</h1>
-          <p className="flow-intro">
-            Your commute plan remains on this device. Sign in to store this
-            station request privately with your account.
-          </p>
-          <button
-            className="continue-button"
-            onClick={() => {
-              sessionStorage.setItem("airportAuthReturnTo", "/skip-the-bus");
-              navigate("/register");
-            }}
-          >
-            Sign In to Continue →
-          </button>
-        </div>
-      </main>
-    );
-  }
-
   return (
     <main className="page skip-bus-page">
       <Link className="back-link" to="/commute-results">
@@ -887,6 +867,7 @@ function SkipBusPlanner({ session, authReady }) {
         <p>
           Ride MARTA from the airport, meet at a public station and finish the
           trip with an airport coworker or a shared rideshare.
+          {!session && " Try the model without signing in. No ride will be booked."}
         </p>
       </div>
 
@@ -895,8 +876,7 @@ function SkipBusPlanner({ session, authReady }) {
           <div className="location-privacy skip-bus-privacy">
             <strong>🔒 Your home remains anonymous.</strong>
             <p>
-              Matching uses only the approximately 0.7-mile area created by
-              your commute plan. Your street address is never saved or shown.
+              Matching uses your approximate area or ZIP. Your street address is never saved or shown.
             </p>
           </div>
 
@@ -1063,6 +1043,7 @@ function SkipBusPlanner({ session, authReady }) {
             </label>
           </div>
 
+          {session ? (
           <label className="interest-consent">
             <input type="checkbox" required />
             <span>
@@ -1071,6 +1052,8 @@ function SkipBusPlanner({ session, authReady }) {
             </span>
           </label>
 
+          ) : <p>Preview only. No request will be submitted. Your choices stay in this tab.</p>}
+
           {error && (
             <div className="auth-message error" role="alert">
               {error}
@@ -1078,8 +1061,12 @@ function SkipBusPlanner({ session, authReady }) {
           )}
 
           <button className="continue-button" type="submit" disabled={saving}>
-            {saving ? "Saving securely…" : "Save My Station Ride Request →"}
+            {!session ? "Preview station matches" : saving ? "Saving securely…" : "Save My Station Ride Request →"}
           </button>
+          {!session && isSupabaseConfigured && <button type="button" onClick={()=>{
+            sessionStorage.setItem("airportAuthReturnTo","/skip-the-bus");
+            navigate("/register");
+          }}>Sign in to save a request</button>}
         </form>
 
         <aside className="interest-summary-card skip-bus-summary">
@@ -1120,7 +1107,7 @@ function SkipBusPlanner({ session, authReady }) {
 function SkipBusConfirmed() {
   const request = readSessionObject("latestStationRideRequest");
 
-  if (!request.station?.name) {
+  if (request.preview || !request.station?.name) {
     return (
       <main className="page flow-page">
         <div className="flow-card auth-flow-card">
@@ -1279,7 +1266,7 @@ function StationRideMatches() {
       <main className="page flow-page">
         <div className="flow-card auth-flow-card">
           <span className="eyebrow">SKIP THE BUS MATCHES</span>
-          <h1>Save a station request first.</h1>
+          <h1>Choose a station and arrival time first.</h1>
           <p className="flow-intro">
             Choose your MARTA station, expected arrival time and ride-home
             preference before opening modeled matches.
@@ -1294,8 +1281,8 @@ function StationRideMatches() {
 
   return (
     <main className="page modeled-matches-page station-matches-page">
-      <Link className="back-link" to="/skip-the-bus-confirmed">
-        ← Back to saved request
+      <Link className="back-link" to={request.preview?"/skip-the-bus":"/skip-the-bus-confirmed"}>
+        {request.preview?"Edit station preview":"Back to saved request"}
       </Link>
       <span className="eyebrow">SKIP THE BUS · SYNTHETIC TESTING</span>
       <h1>{matches.length} modeled station riders may fit.</h1>
@@ -1330,7 +1317,7 @@ function StationRideMatches() {
         </span>
       </div>
 
-      <div className="gwRow"><Link className="gwBtn" to="/plan-my-commute?edit">Edit schedule</Link><Link to="/transportation-interest">Save interest</Link><Link to="/commute-results">See transit</Link></div>
+      <div className="gwRow"><Link className="gwBtn" to="/plan-my-commute?edit">Edit schedule</Link>{isSupabaseConfigured&&<Link to="/transportation-interest">Save interest</Link>}<Link to="/commute-results">See transit</Link></div>
       <div className="match-list">
         {matches.map((match) => (
           <StationRideMatchCard key={match.id} match={match} />
@@ -1360,7 +1347,7 @@ function StationRideMatchProfile() {
           <span className="eyebrow">SKIP THE BUS MATCH</span>
           <h1>That modeled station match is unavailable.</h1>
           <p className="flow-intro">
-            The saved station request may have changed. Return to the current
+            The station details may have changed. Return to the current
             results and select another test profile.
           </p>
           <Link className="primary-button" to="/skip-the-bus-matches">
@@ -2937,7 +2924,7 @@ function RideMatches() {
         </select>
       </label>
 
-      <div className="gwRow"><Link className="gwBtn" to="/plan-my-commute?edit">Edit schedule</Link><Link to="/transportation-interest">Save interest</Link><Link to="/commute-results">See transit</Link></div>
+      <div className="gwRow"><Link className="gwBtn" to="/plan-my-commute?edit">Edit schedule</Link>{isSupabaseConfigured&&<Link to="/transportation-interest">Save interest</Link>}<Link to="/commute-results">See transit</Link></div>
       <div className="match-list">
         {matches.map((match) => (
           <MatchCard key={match.id} match={match} />

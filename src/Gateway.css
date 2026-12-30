@@ -328,3 +328,51 @@
 .gwAssistant h2 {
   font-size: 20px;
 }
+
+.timeWheel {
+  display: flex;
+  gap: 8px;
+  text-align: center;
+  margin: 0 0 12px;
+}
+.timeColumn {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+}
+.timeColumn > span {
+  font-size: 14px;
+}
+.timeColumn [role="spinbutton"] {
+  height: 132px;
+  padding: 44px 0;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  border-radius: 16px;
+  background: linear-gradient(#f7fafb 0 44px, #d9f3ef 44px 88px, #f7fafb 88px);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  margin-top: 6px;
+}
+.timeColumn [data-active] {
+  height: 44px;
+  line-height: 44px;
+  scroll-snap-align: center;
+  cursor: pointer;
+  color: #56686b;
+  user-select: none;
+}
+.timeColumn [data-active="true"] {
+  color: #00534b;
+  font-size: 24px;
+}
+.gwAssistant .gwDays {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(48px, 1fr));
+}
+.gwAssistant .gwDays button {
+  padding: 6px;
+  margin: 0;
+}

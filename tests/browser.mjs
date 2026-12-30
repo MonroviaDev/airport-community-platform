@@ -23,7 +23,7 @@ try {
     assert((await page.evaluate(() => window.scrollY)) > 0);
     await page.locator('a[href="/jobs"]').click();
     await page.waitForURL("**/jobs");
-    await page.waitForSelector("main h1");
+    await page.waitForSelector(".jobs-hero h1");
     assert.equal(await page.evaluate(() => window.scrollY), 0);
     await page.goBack();
     await page.waitForSelector(".gwHero");
@@ -94,7 +94,8 @@ try {
     await times.last().fill("12:30");
     await click("Continue \u2192");
     await click("See recommendations");
-    await page.getByText("Save driving interest").waitFor();
+    await page.getByText("Your recommendations").waitFor();
+    assert((await body()).includes("driver"));
     const saved = await page.evaluate(() =>
       sessionStorage.getItem("airportCommutePlan"),
     );
@@ -119,6 +120,20 @@ try {
     await click("See recommendations");
     await page.locator('a[href="/skip-the-bus"]').click();
     await page.waitForURL("**/skip-the-bus");
+    await page.locator("input[type=time]").fill("13:30");
+    await click("Preview station matches");
+    await page.waitForURL("**/skip-the-bus-matches");
+    await page.getByText("Test data only").waitFor();
+    await click("Edit station preview");
+    await page.waitForSelector(".skip-bus-page");
+    assert.equal(await page.locator("input[type=time]").inputValue(), "13:30");
+    assert(
+      await page.evaluate(
+        () =>
+          JSON.parse(sessionStorage.getItem("latestStationRideRequest"))
+            .preview,
+      ),
+    );
     assert(
       JSON.parse(
         await page.evaluate(() => sessionStorage.getItem("airportCommutePlan")),
@@ -156,11 +171,42 @@ try {
     await click("Find a ride to work");
     await page.getByPlaceholder("Newnan or 30265").fill("30265");
     await click("Continue");
-    await click("Weekdays");
+    await click("mon");
+    await click("wed");
+    await click("fri");
+    await click("Use selected days");
     await click("Domestic Terminal");
-    await page.getByPlaceholder("3:45 AM").fill("3:45 AM");
-    await click("Continue");
-    await page.getByPlaceholder("12:15 PM").fill("noon");
+    const wheel = (name) => page.getByRole("spinbutton", { name, exact: true });
+    await wheel("Hour").press("Home");
+    await wheel("Hour").press("ArrowDown");
+    await wheel("Hour").press("ArrowDown");
+    await wheel("Minute").evaluate(
+      (el) => (el.scrollTop = 45 * el.firstElementChild.offsetHeight),
+    );
+    await click("Use 3:45 AM");
+    await wheel("Hour").press("End");
+    await wheel("Minute").press("Home");
+    await wheel("AM/PM").press("End");
+    await click("Use 12:00 PM");
+    await results.waitFor();
+    const summary = await page.locator(".gwSummary").innerText();
+    assert(
+      summary.includes("3:45 AM") &&
+        summary.includes("12:00 PM") &&
+        /Mon.*Wed.*Fri/.test(summary) &&
+        !summary.includes("Tue"),
+    );
+    await results.click();
+    await page
+      .locator('a[href="/commute-results"]')
+      .filter({ hasText: "Vanpool" })
+      .click();
+    await page.getByText("Vanpool potential").waitFor();
+    assert((await body()).includes("does not check active vans"));
+    await page.goto(url + "plan-my-commute?assistant");
+    await reply.fill(
+      "I work at the airport at 3:45 AM near Newnan weekdays Domestic Terminal until noon",
+    );
     await click("Continue");
     await results.waitFor();
     assert(

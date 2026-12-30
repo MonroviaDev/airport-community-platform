@@ -4,11 +4,14 @@ import { days, intents, intentPlan, interpret, questionFor } from "./lib/guide";
 import { airportWorkDestinations } from "./lib/airportLocations";
 import {
   displayDays,
+  displayTime,
   findMember,
   findSyntheticMatches,
   findVanpoolCluster,
 } from "./lib/commutePlanner";
 import { martaStations } from "./lib/martaStations";
+import TimeWheel from "./TimeWheel";
+import { isSupabaseConfigured } from "./lib/supabase";
 import LocationSearch from "./LocationSearch";
 const titles = [
   "What would you like to do?",
@@ -56,12 +59,12 @@ function Summary({ p }) {
               : "",
         p.role,
         displayDays(p.days),
-        p.shiftStart,
-        p.shiftEnd && "until " + p.shiftEnd,
+        p.shiftStart && displayTime(p.shiftStart),
+        p.shiftEnd && "until " + displayTime(p.shiftEnd),
         p.returnDays &&
           "Home on " +
             displayDays(p.returnDays) +
-            (p.returnTime ? " at " + p.returnTime : ""),
+            (p.returnTime ? " at " + displayTime(p.returnTime) : ""),
       ]
         .filter(Boolean)
         .join(" · ")}
@@ -87,8 +90,8 @@ function Results({ p }) {
     [
       "Vanpool",
       m && findVanpoolCluster(m)
-        ? "A modeled group overlaps this area. Check the cluster details."
-        : "No modeled group confirmed. Register your interest.",
+        ? "See a sample group for your area. No live van or seat availability."
+        : "No sample group for this shift. Gateway does not track live vans.",
       "/commute-results",
       m && findVanpoolCluster(m) ? 2 : 0,
     ],
@@ -132,15 +135,24 @@ function Results({ p }) {
                 <span>{text}</span>
               </Link>
             ))}
-          <Link className="gwBtn" to="/transportation-interest">
-            {p.role === "driver"
-              ? "Save driving interest"
-              : "Save ride interest"}
-          </Link>
-          <small>
-            Your account saves one workweek. Direction and separate return
-            schedules stay in this tab.
-          </small>
+          {isSupabaseConfigured ? (
+            <>
+              <Link className="gwBtn" to="/transportation-interest">
+                {p.role === "driver"
+                  ? "Save driving interest"
+                  : "Save ride interest"}
+              </Link>
+              <small>
+                Your account saves one workweek. Direction and separate return
+                schedules stay in this tab.
+              </small>
+            </>
+          ) : (
+            <small>
+              Preview only. Account saving is unavailable. You can still explore
+              modeled rides.
+            </small>
+          )}
         </>
       )}
     </>
@@ -199,6 +211,7 @@ export default function Guide() {
       "airportCommutePlan",
       JSON.stringify({
         mode: "member",
+        planId: crypto.randomUUID(),
         criteria: p,
         modelMemberId: findMember(p)?.synthetic_id,
       }),
@@ -385,6 +398,7 @@ function Assistant({ p, set, finish, edit }) {
   const [field, question, example] = questionFor(p);
   const [reply, type] = useState("");
   const [error, showError] = useState("");
+  const [selectedDays, selectDays] = useState([]);
   const [past, remember] = useState([]);
   const heading = useRef(null);
   useLayoutEffect(() => {
@@ -398,6 +412,10 @@ function Assistant({ p, set, finish, edit }) {
           example +
           " or use the guided steps.",
       );
+      return;
+    }
+    if (field === "end" && next.shiftStart === next.shiftEnd) {
+      showError("Choose a different end time.");
       return;
     }
     remember([...past, p]);
@@ -445,6 +463,37 @@ function Assistant({ p, set, finish, edit }) {
         </>
       ) : (
         <>
+          {field === "days" && (
+            <>
+              <p>Tap each workday or choose a schedule.</p>
+              <Week value={selectedDays} set={selectDays} />
+              {selectedDays.length > 0 && (
+                <button
+                  className="gwBtn"
+                  onClick={() =>
+                    accept({
+                      ...p,
+                      days: days.filter((d) => selectedDays.includes(d)),
+                    })
+                  }
+                >
+                  Use selected days
+                </button>
+              )}
+            </>
+          )}
+          {(field === "start" || field === "end") && (
+            <TimeWheel
+              key={field}
+              start={field === "end" ? p.shiftStart : null}
+              onConfirm={(value) =>
+                accept({
+                  ...p,
+                  [field === "start" ? "shiftStart" : "shiftEnd"]: value,
+                })
+              }
+            />
+          )}
           {choices && (
             <div className="gwAnswers">
               {choices.map(([label, patch]) => (
@@ -463,7 +512,7 @@ function Assistant({ p, set, finish, edit }) {
             <label htmlFor="assistant-answer">
               {field === "intent"
                 ? "Or describe your commute"
-                : choices
+                : choices || field === "start" || field === "end"
                   ? "Or type your answer"
                   : "Your answer"}
             </label>
