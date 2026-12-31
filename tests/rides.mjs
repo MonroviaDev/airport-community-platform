@@ -73,7 +73,13 @@ const insert = () =>
     a,
   ]);
 await assert.rejects(insert(), /row-level/);
-await db.exec("reset role; insert into gateway_private.intake values(true)");
+await db.exec(
+  "reset role; insert into gateway_private.intake values(true);insert into gateway_private.trust_access values ('" +
+    a +
+    "',true,true),('" +
+    c +
+    "',true,false)",
+);
 await as(b);
 await assert.rejects(insert(), /row-level/);
 await as(a);
@@ -81,6 +87,25 @@ await insert();
 await db.query("select public.gateway_submit_doc('id',$1)", [path]);
 assert.equal((await db.query("select * from storage.objects")).rows.length, 0);
 await assert.rejects(call("invite"), /approvals/);
+const queue = async () =>
+  (await db.query("select public.gateway_review_queue() q")).rows[0].q;
+assert.deepEqual(await queue(), []);
+await as(c);
+const pending = (await queue())[0];
+assert.equal((await db.query("select * from storage.objects")).rows.length, 1);
+const decide = () =>
+  db.query("select public.gateway_decide($1,'approved',current_date+7)", [
+    pending.id,
+  ]);
+await as(a);
+await assert.rejects(decide(), /unavailable/);
+await as(b);
+assert.equal(await queue(), null);
+await assert.rejects(decide(), /unavailable/);
+await as(c);
+await decide();
+await assert.rejects(decide(), /unavailable/);
+assert.equal((await db.query("select * from storage.objects")).rows.length, 0);
 await db.exec("reset role");
 for (const [person, kind] of [
   [a, "license"],
@@ -93,7 +118,7 @@ for (const [person, kind] of [
   );
 }
 await db.exec(
-  "select gateway_private.review(id,'approved',gateway_private.today()+7,'test') from gateway_private.docs;select gateway_private.check_expiry();select gateway_private.check_expiry()",
+  "select gateway_private.review(id,'approved',gateway_private.today()+7,'test') from gateway_private.docs where state='pending';select gateway_private.check_expiry();select gateway_private.check_expiry()",
 );
 assert.equal(
   (await db.query("select count(*)::int n from gateway_private.alerts")).rows[0]

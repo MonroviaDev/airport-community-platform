@@ -10,9 +10,10 @@ export async function rides(demo, op = "read", args = {}) {
         ? "This database needs the Gateway rides migration. Try the test mode below."
         : error.message,
     );
-  return data;
+  const queue = await supabase.rpc("gateway_review_queue");
+  return { ...data, queue: queue.data };
 }
-export async function submitScan(user, kind, file) {
+export async function photoBlob(file) {
   if (
     !file ||
     file.size > 12000000 ||
@@ -31,6 +32,10 @@ export async function submitScan(user, kind, file) {
   );
   canvas.width = canvas.height = 0;
   if (!blob || blob.size > 5242880) throw Error("Choose a smaller photo.");
+  return blob;
+}
+export async function submitScan(user, kind, file) {
+  const blob = await photoBlob(file);
   const path = user + "/" + kind + "/" + crypto.randomUUID() + ".jpg";
   const upload = await supabase.storage
     .from("gateway-evidence")
@@ -71,4 +76,26 @@ export function alerts(data) {
         " · " +
         d.expires,
     );
+}
+
+export async function samplePhoto(label) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 840;
+  canvas.height = 460;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#093f3c";
+  ctx.fillRect(0, 0, 840, 460);
+  ctx.fillStyle = "#ffe291";
+  ctx.font = "bold 30px sans-serif";
+  ctx.fillText("GATEWAY    /    FICTIONAL SAMPLE", 44, 70);
+  ctx.fillStyle = "white";
+  ctx.font = "bold 52px sans-serif";
+  ctx.fillText(label, 44, 170);
+  ctx.font = "36px sans-serif";
+  ctx.fillText("Casey T.    ·    Test member", 44, 250);
+  ctx.fillText("Valid for 30 days from today", 44, 315);
+  ctx.fillStyle = "#ffe291";
+  ctx.font = "bold 24px sans-serif";
+  ctx.fillText("NOT VALID FOR IDENTIFICATION OR COVERAGE", 44, 415);
+  return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg"));
 }

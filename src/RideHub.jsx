@@ -4,8 +4,16 @@ import { supabase, isSupabaseConfigured } from "./lib/supabase";
 import { displayTime, displayDays } from "./lib/commutePlanner";
 import { days } from "./lib/guide";
 import { airportWorkDestinations } from "./lib/airportLocations";
-import { alerts, kinds, rides, submitScan } from "./lib/rideService";
+import {
+  alerts,
+  kinds,
+  rides,
+  submitScan,
+  photoBlob,
+  samplePhoto,
+} from "./lib/rideService";
 import "./RideHub.css";
+import TrustReview from "./TrustReview";
 
 const stops = [
   "Newnan",
@@ -449,7 +457,7 @@ function Carpool({ data, run }) {
     </>
   );
 }
-function Trust({ data, user, run, intake }) {
+function Trust({ data, user, run, intake, test }) {
   return (
     <section className="gwPanel">
       <span className="gwTag">Trust center</span>
@@ -512,11 +520,23 @@ function Trust({ data, user, run, intake }) {
                   />
                 </label>
                 <small>
-                  Only submit your own evidence. An authorized reviewer will see
-                  the image and record the expiration date. Coworkers cannot see
-                  the image.
+                  {test
+                    ? "Only use fictional test documents."
+                    : "Only submit your own evidence."}{" "}
+                  An authorized reviewer will see the image and record the
+                  expiration date. Coworkers cannot see the image.
                 </small>
                 <button>Send for private review</button>
+                {test && (
+                  <button
+                    type="button"
+                    onClick={async () =>
+                      run("scan", { kind, file: await samplePhoto(label) })
+                    }
+                  >
+                    Submit sample {label}
+                  </button>
+                )}
               </form>
             )}
           </div>
@@ -556,7 +576,7 @@ export default function RideHub({ session }) {
         });
     };
     load();
-    if (!test && import.meta.env.VITE_GATEWAY_SCAN === "enabled")
+    if (!test)
       supabase.rpc("gateway_intake_enabled").then(({ data }) => {
         if (live) enable(data === true);
       });
@@ -572,7 +592,19 @@ export default function RideHub({ session }) {
     warn("");
     ++revision.current;
     try {
-      if (op === "scan") {
+      if (op === "scan" && test) {
+        args = { kind: args.kind, blob: await photoBlob(args.file) };
+      } else if (op === "decide" && !test) {
+        const { doc_id, decision, expiry } = args;
+        const { error } = await supabase.rpc("gateway_decide", {
+          doc_id,
+          decision,
+          expiry,
+        });
+        if (error) throw Error(error.message);
+        op = "read";
+        args = {};
+      } else if (op === "scan") {
         await submitScan(args.user, args.kind, args.file);
         op = "read";
         args = {};
@@ -635,9 +667,9 @@ export default function RideHub({ session }) {
               value={demo}
               onChange={(e) => select(Number(e.target.value))}
             >
-              <option value="0">Avery · driver</option>
+              <option value="0">Avery · driver &amp; reviewer</option>
               <option value="1">Jordan · rider</option>
-              <option value="2">Casey · unverified</option>
+              <option value="2">Casey · applicant</option>
             </select>
           </label>
           <button disabled={busy} onClick={() => select(null)}>
@@ -688,15 +720,24 @@ export default function RideHub({ session }) {
         </section>
       )}
       {!test && (
-        <button onClick={() => select(0)} disabled={busy}>
-          Try with test members
+        <button onClick={() => select(tab === "trust" ? 2 : 0)} disabled={busy}>
+          {tab === "trust" ? "Test scans & approvals" : "Try with test members"}
         </button>
       )}
       {active && !data && !error && <p role="status">Loading rides…</p>}
       {data && (
         <fieldset key={String(demo)} disabled={busy} className="rideContent">
           {tab === "trust" ? (
-            <Trust data={data} user={user} intake={intake && !test} run={run} />
+            <>
+              <TrustReview data={data} run={run} test={test} />
+              <Trust
+                data={data}
+                user={user}
+                intake={intake || test}
+                test={test}
+                run={run}
+              />
+            </>
           ) : tab === "carpool" ? (
             <Carpool data={data} run={run} />
           ) : (

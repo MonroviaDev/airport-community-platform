@@ -4,12 +4,12 @@
 Open Vanpool and choose Try with test members. The database runs in memory in this tab. Refresh clears it. Avery can drive, Jordan can ride, Casey lacks approval. Switch from Avery to Jordan to request membership, then back to approve. In Carpools, copy Avery's private invite into Jordan's form. Both confirm and rate. Trust shows simulated renewals. Never use real personal information in the simulation.
 
 ## Preview services
-Use an approved isolated Supabase project with the existing member_profiles table. Run the two 20261230 Gateway migrations in filename order. Configure VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY for the preview branch only. Allow the specific preview origin for Auth redirects, rebuild and test password login with two independent browsers. Never put service credentials in Vite. Test creation, request, approval, discussion, withdrawal and closure. Operators confirm real seats and prices outside Gateway.
+Use the approved Supabase project with the existing member_profiles table. Run the 20261230 Gateway migrations in filename order. Configure VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY for the preview branch only. Allow the specific preview origin for Auth redirects, rebuild and test password login with two independent browsers. Never put service credentials in Vite. Test creation, request, approval, discussion, withdrawal and closure. Operators confirm real seats and prices outside Gateway.
 
 ## Document review
-Keep intake off on shared previews. Before collecting real scans, designate authorized reviewers, document consent, incident handling and retention deadlines, limit dashboard access and verify storage isolation with two test accounts and synthetic JPEGs. Check existing policies including other roles. Verify no authenticated user can read, overwrite or delete evidence. Use a dedicated controlled environment. Enable VITE_GATEWAY_SCAN=enabled and run INSERT INTO gateway_private.intake VALUES(true) only when ready. DELETE FROM gateway_private.intake stops new submissions.
+Keep intake off on shared previews. Before collecting real scans, designate authorized reviewers, document consent, incident handling and retention deadlines, limit dashboard access and verify storage isolation with two test accounts and synthetic JPEGs. Check existing policies including other roles. Verify no authenticated user can read, overwrite or delete evidence. Use a dedicated controlled environment. Assign confirmed user UUIDs in gateway_private.trust_access using the reviewer and submitter flags. Use distinct accounts. Reviewers can access only other users' pending evidence. Run INSERT INTO gateway_private.intake VALUES(true) only when ready. The database controls intake. DELETE FROM gateway_private.intake stops new submissions.
 
-Review pending evidence through restricted administrative access. Query the queue in the SQL editor.
+Open Trust as an authorized reviewer to view scans and approve or reject them. For administrative audits use restricted access. Query the queue in the SQL editor.
 
 ```sql
 select id, person, kind, path, submitted from gateway_private.docs
@@ -30,3 +30,6 @@ Enable pg_cron before migration 002 for daily alert history. If enabled later, s
 
 ## Checks
 Run npm run lint, npm run build, node tests/rides.mjs and node tests/hub.mjs. Browser tests use Chrome and playwright-core. The local SQL harness uses stub Supabase roles, auth and storage. Repeat the access tests against hosted Supabase before opening intake.
+
+## Phone test
+Open Trust & documents and choose Test scans & approvals. Casey can photograph fictional samples or submit a built-in sample for each kind. Switch to Avery, open each scan, use the 30-day shortcut and approve. Return to Casey. Advance the test clock through 23, 29, 30 and 31 days. To reset, refresh. This simulation does not upload images or change actual eligibility.
